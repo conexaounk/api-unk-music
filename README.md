@@ -29,24 +29,22 @@ A UI continua apontando para o Supabase por enquanto. Nenhum arquivo do frontend
 ## Desenvolvimento
 
 ```bash
-pnpm install
+npm install
 cp .dev.vars.example .dev.vars
-pnpm dev
-pnpm test
-pnpm typecheck
-pnpm lint
+npm run dev
+npm run typecheck
 ```
 
 Para aplicar migrations localmente:
 
 ```bash
-pnpm wrangler d1 migrations apply unk-music --local
+npx wrangler d1 migrations apply unk-music --local
 ```
 
 Para aplicar no banco remoto, confira o projeto e faça a aplicação explicitamente:
 
 ```bash
-pnpm wrangler d1 migrations apply unk-music --remote
+npx wrangler d1 migrations apply unk-music --remote
 ```
 
 ## Deploy
@@ -54,9 +52,9 @@ pnpm wrangler d1 migrations apply unk-music --remote
 Configure o segredo que não deve entrar no Git:
 
 ```bash
-pnpm wrangler secret put SUPABASE_PUBLISHABLE_KEY
-pnpm wrangler secret put SUPABASE_URL
-pnpm deploy
+npx wrangler secret put SUPABASE_PUBLISHABLE_KEY
+npx wrangler secret put SUPABASE_URL
+npm run deploy
 ```
 
 Depois do deploy, valide `GET /health` e cada fluxo com dados de teste antes de alterar o frontend para usar a URL do Worker.

@@ -1,0 +1,39 @@
+name = "api-unk-music"
+main = "src/index.ts"
+compatibility_date = "2026-11-30"
+
+[observability]
+enabled = false
+head_sampling_rate = 1
+redact_query_string = false
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+invocation_logs = true
+persist = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+persist = true
+
+[observability.issues]
+enabled = true
+
+[vars]
+CORS_ORIGINS = "https://sejaunk.app"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "unk-music"
+database_id = "62cffaf9-a902-4b6e-a0a2-082d0473a0e8"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "ARTIST_FILES"
+bucket_name = "unk-music"
+
+[[r2_buckets]]
+binding = "DJ_PRESSKIT"
+bucket_name = "dj-presskit"
