@@ -42,7 +42,11 @@ function withCors(response: Response, request: Request, env: ArtistWorkerEnv): R
     headers.append("vary", "Origin");
   }
   headers.set("x-content-type-options", "nosniff");
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 function notFound(): Response {
@@ -69,26 +73,38 @@ async function route(request: Request, env: ArtistWorkerEnv): Promise<Response> 
   }
   if (path === "/api/artist-intakes" && method === "GET") return getArtistIntakes(request, env);
   if (path === "/api/artist-intakes" && method === "POST") return createArtistIntake(request, env);
-  if (path === "/api/artist-intakes/managed" && method === "POST") return saveManagedArtistIntake(request, env);
-  if (path === "/api/artist-intakes/public" && method === "POST") return publicArtistIntake(request, env);
-  if (path === "/api/artist-intakes/logo" && method === "GET") return getArtistIntakeLogo(request, env);
-  if (path === "/api/artist-intakes/logo" && method === "POST") return uploadArtistIntakeLogo(request, env);
-  if (path === "/api/artist-proposals/draft" && method === "POST") return saveArtistProposalDraft(request, env);
-  if (path === "/api/artist-proposals/public" && method === "POST") return publicArtistProposal(request, env);
+  if (path === "/api/artist-intakes/managed" && method === "POST")
+    return saveManagedArtistIntake(request, env);
+  if (path === "/api/artist-intakes/public" && method === "POST")
+    return publicArtistIntake(request, env);
+  if (path === "/api/artist-intakes/logo" && method === "GET")
+    return getArtistIntakeLogo(request, env);
+  if (path === "/api/artist-intakes/logo" && method === "POST")
+    return uploadArtistIntakeLogo(request, env);
+  if (path === "/api/artist-proposals/draft" && method === "POST")
+    return saveArtistProposalDraft(request, env);
+  if (path === "/api/artist-proposals/public" && method === "POST")
+    return publicArtistProposal(request, env);
 
   const intakeAnswers = path.match(/^\/api\/artist-intakes\/([^/]+)\/answers$/);
   if (intakeAnswers && method === "GET") return getArtistAnswers(request, env, intakeAnswers[1]!);
   const intakeRequest = path.match(/^\/api\/artist-intakes\/([^/]+)\/request$/);
-  if (intakeRequest && method === "POST") return createArtistServiceRequest(request, env, intakeRequest[1]!);
+  if (intakeRequest && method === "POST")
+    return createArtistServiceRequest(request, env, intakeRequest[1]!);
   const intakeUnpublish = path.match(/^\/api\/artist-intakes\/([^/]+)\/dossier\/unpublish$/);
-  if (intakeUnpublish && method === "POST") return unpublishArtistDossier(request, env, intakeUnpublish[1]!);
+  if (intakeUnpublish && method === "POST")
+    return unpublishArtistDossier(request, env, intakeUnpublish[1]!);
   const intakeDossier = path.match(/^\/api\/artist-intakes\/([^/]+)\/dossier$/);
   if (intakeDossier && method === "GET") return getArtistDossier(request, env, intakeDossier[1]!);
   if (intakeDossier && method === "PUT") return saveArtistDossier(request, env, intakeDossier[1]!);
   const proposalSend = path.match(/^\/api\/artist-proposals\/([^/]+)\/send$/);
   if (proposalSend && method === "POST") return sendArtistProposal(request, env, proposalSend[1]!);
 
-  return path.startsWith("/api/") ? (method === "OPTIONS" ? methodNotAllowed() : notFound()) : notFound();
+  return path.startsWith("/api/")
+    ? method === "OPTIONS"
+      ? methodNotAllowed()
+      : notFound()
+    : notFound();
 }
 
 export default {
@@ -100,7 +116,14 @@ export default {
       return withCors(await route(request, env), request, env);
     } catch (error) {
       console.error("[api-unk-music] unhandled error", error);
-      return withCors(Response.json({ error: "O serviço não conseguiu concluir a solicitação." }, { status: 500 }), request, env);
+      return withCors(
+        Response.json(
+          { error: "O serviço não conseguiu concluir a solicitação." },
+          { status: 500 },
+        ),
+        request,
+        env,
+      );
     }
   },
 };

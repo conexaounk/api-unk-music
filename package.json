@@ -15,11 +15,12 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20261128.0",
+    "@cloudflare/workers-types": "^5.20261129.1",
     "@eslint/js": "^9.32.0",
-    "eslint": "^9.32.0",
+    "eslint": "^9.32.1",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-prettier": "^5.2.6",
+    "globals": "^15.15.0",
     "prettier": "^3.7.3",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.56.1",

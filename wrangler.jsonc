@@ -5,18 +5,18 @@
   "compatibility_date": "2026-11-30",
   "observability": { "enabled": true },
   "vars": {
-    "CORS_ORIGINS": "https://sejaunk.app"
+    "CORS_ORIGINS": "https://sejaunk.app",
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "unk-music",
       "database_id": "62cffaf9-a902-4b6e-a0a2-082d0473a0e8",
-      "migrations_dir": "migrations"
-    }
+      "migrations_dir": "migrations",
+    },
   ],
   "r2_buckets": [
     { "binding": "ARTIST_FILES", "bucket_name": "unk-music" },
-    { "binding": "DJ_PRESSKIT", "bucket_name": "dj-presskit" }
-  ]
+    { "binding": "DJ_PRESSKIT", "bucket_name": "dj-presskit" },
+  ],
 }

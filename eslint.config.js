@@ -11,8 +11,8 @@ export default tseslint.config(
     languageOptions: { ecmaVersion: 2022, globals: { ...globals.es2022, ...globals.web } },
     rules: {
       "@typescript-eslint/no-unused-vars": "off",
-      "no-console": "off"
-    }
+      "no-console": "off",
+    },
   },
   eslintPluginPrettier,
 );
