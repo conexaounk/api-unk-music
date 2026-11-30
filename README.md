@@ -17,8 +17,16 @@ Este repositório separa do `unkportal` a API que já estava implementada em `fu
 - `POST /api/artist-proposals/draft`
 - `POST /api/artist-proposals/:proposalId/send`
 - `POST /api/artist-proposals/public`
+- `GET /api/perfis`
+- `GET /api/perfis/me`
+- `GET|PUT /api/perfis/:perfilId`
+- `GET /api/permissoes/me`
+- `GET /api/djs`
+- `GET /api/djs/:djId`
+- `GET|POST /api/produtores`
+- `GET|PUT|DELETE /api/produtores/:produtorId`
 
-A UI continua apontando para o Supabase por enquanto. Nenhum arquivo do frontend foi alterado nesta migração.
+Login, sessão e logout continuam no Supabase nesta fase. O Worker valida o Bearer token do Supabase, mas perfis, permissões, DJs e produtores são lidos do D1 com nomes de tabelas e campos em português. A UI continua apontando para o Supabase por enquanto; nenhum arquivo do frontend foi alterado nesta migração.
 
 ## Dependências de produção
 
@@ -61,4 +69,4 @@ Depois do deploy, valide `GET /health` e cada fluxo com dados de teste antes de 
 
 ## O que ainda não está migrado
 
-O frontend ainda usa Supabase diretamente para autenticação, DJs, produtores, agenda, projetos, configurações, storage, presskit, Creative Studio, conteúdo e operações de workspace. Esses fluxos não foram inventados nem alterados neste repositório; devem receber endpoints próprios em etapas posteriores.
+O frontend ainda usa Supabase diretamente para autenticação, DJs, produtores, agenda, projetos, configurações, storage, presskit, Creative Studio, conteúdo e operações de workspace. As rotas de perfis, permissões, DJs e produtores já estão preparadas para a troca progressiva, mas não foram conectadas ao frontend. Agenda, mídia/presskit, configurações e demais módulos receberão endpoints próprios em etapas posteriores.

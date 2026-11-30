@@ -78,7 +78,7 @@ function randomToken(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function requireUserId(request: Request, env: ArtistWorkerEnv): Promise<string> {
+export async function requireUserId(request: Request, env: ArtistWorkerEnv): Promise<string> {
   const authorization = request.headers.get("authorization");
   if (!authorization?.startsWith("Bearer ")) throw new ApiError("Sessão não autorizada.", 401);
   const token = authorization.slice("Bearer ".length).trim();
