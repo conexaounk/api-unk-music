@@ -29,6 +29,7 @@ export interface R2Bucket {
     value: ArrayBuffer | ArrayBufferView | ReadableStream | string | Blob,
     options?: { httpMetadata?: { contentType?: string } },
   ): Promise<unknown>;
+  delete?(key: string): Promise<void>;
 }
 
 export interface ArtistWorkerEnv {

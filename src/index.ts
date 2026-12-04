@@ -32,6 +32,12 @@ import {
   saveProducer,
   updateProfile,
 } from "./features/people/server/worker";
+import {
+  appDashboardRequest,
+  appFileRequest,
+  appPublicPresskitRequest,
+  appResourceRequest,
+} from "./features/app/server/worker";
 
 const jsonHeaders = { "content-type": "application/json; charset=utf-8" };
 
@@ -50,7 +56,7 @@ function withCors(response: Response, request: Request, env: ArtistWorkerEnv): R
   if (origin && allowedOrigins(env).has(origin)) {
     headers.set("access-control-allow-origin", origin);
     headers.set("access-control-allow-headers", "authorization, content-type");
-    headers.set("access-control-allow-methods", "GET, POST, PUT, DELETE, OPTIONS");
+    headers.set("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     headers.set("access-control-max-age", "86400");
     headers.append("vary", "Origin");
   }
@@ -72,7 +78,7 @@ function notFound(): Response {
 function methodNotAllowed(): Response {
   return new Response(JSON.stringify({ error: "Método não permitido." }), {
     status: 405,
-    headers: { ...jsonHeaders, allow: "GET, POST, PUT, DELETE, OPTIONS" },
+    headers: { ...jsonHeaders, allow: "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
   });
 }
 
@@ -104,6 +110,17 @@ async function route(request: Request, env: ArtistWorkerEnv): Promise<Response> 
     return saveArtistProposalDraft(request, env);
   if (path === "/api/artist-proposals/public" && method === "POST")
     return publicArtistProposal(request, env);
+  if (path === "/api/app/dashboard" && method === "GET")
+    return appDashboardRequest(request, env);
+  if (path === "/api/app/public/presskit" && method === "GET")
+    return appPublicPresskitRequest(request, env);
+
+  const appFile = path.match(/^\/api\/app\/files\/([^/]+)$/);
+  if (appFile && ["GET", "POST", "DELETE"].includes(method))
+    return appFileRequest(request, env, appFile[1]!);
+  const appResource = path.match(/^\/api\/app\/([^/]+)(?:\/([^/]+))?$/);
+  if (appResource && ["GET", "POST", "PUT", "PATCH", "DELETE"].includes(method))
+    return appResourceRequest(request, env, appResource[1]!, appResource[2]);
 
   const intakeAnswers = path.match(/^\/api\/artist-intakes\/([^/]+)\/answers$/);
   if (intakeAnswers && method === "GET") return getArtistAnswers(request, env, intakeAnswers[1]!);
