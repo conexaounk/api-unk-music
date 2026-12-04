@@ -1,3 +1,6 @@
 SUPABASE_URL=https://ezbbifzmnghlzdcxrbqj.supabase.co
 SUPABASE_PUBLISHABLE_KEY=replace-with-the-current-supabase-publishable-key
 CORS_ORIGINS=https://sejaunk.app,http://localhost:5173
+SERVICE_URL_HERMESAGENT=https://hermesagent.example.sslip.io
+SERVICE_FQDN_HERMESAGENT=hermesagent.example.sslip.io
+SERVICE_PASSWORD_HERMESAGENT=replace-with-hermes-password

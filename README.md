@@ -29,6 +29,7 @@ Este repositório separa do `unkportal` a API que já estava implementada em `fu
 - `GET|POST|DELETE /api/app/files/:bucket` para `artist-files` e `dj-presskit`
 - `GET /api/app/:resource` e `GET|POST|PUT|PATCH|DELETE /api/app/:resource/:id`
 - `GET /api/app/public/presskit?token=...`
+- `POST /api/ai/chat`, `/api/ai/summary` e `/api/ai/dossier`
 
 O CRUD administrativo `/api/app/:resource` expõe `profiles`, `company-settings`,
 `user-projects`, `djs`, `dj-media`, `admin-events`, `agenda-items`, `event-djs`,
@@ -52,7 +53,14 @@ As áreas operacionais estão disponíveis pelo CRUD `/api/app/:resource`:
 `shared-media-links`. Agenda e projetos são filtrados pelo usuário autenticado;
 contratos, mídia e configurações continuam restritos a administradores.
 
-Login, sessão e logout continuam no Supabase nesta fase. O Worker valida o Bearer token do Supabase, mas perfis, permissões, DJs e produtores são lidos do D1 com nomes de tabelas e campos em português. A UI continua apontando para o Supabase por enquanto; nenhum arquivo do frontend foi alterado nesta migração.
+Login, sessão e logout continuam no Supabase nesta fase. O Worker valida o Bearer token do Supabase, mas perfis, permissões, DJs e produtores são lidos do D1 com nomes de tabelas e campos em português. A UI continua apontando ao Supabase por enquanto; nenhum arquivo do frontend foi alterado nesta migração.
+
+As três rotas de IA exigem Bearer token administrativo e usam as secrets
+`SERVICE_URL_HERMESAGENT`, `SERVICE_FQDN_HERMESAGENT` e
+`SERVICE_PASSWORD_HERMESAGENT`. O Worker tenta os endpoints OpenAI-compatible
+`/v1/chat/completions` e `/chat/completions`, enviando a senha como Bearer token
+e `X-API-Key`. O payload mínimo é `{ "prompt": "texto" }`; o modelo pode ser
+informado em `model`, as mensagens em `messages` e o formato em `response_format`.
 
 ## Dependências de produção
 
@@ -88,6 +96,9 @@ Configure o segredo que não deve entrar no Git:
 ```bash
 npx wrangler secret put SUPABASE_PUBLISHABLE_KEY
 npx wrangler secret put SUPABASE_URL
+npx wrangler secret put SERVICE_URL_HERMESAGENT
+npx wrangler secret put SERVICE_FQDN_HERMESAGENT
+npx wrangler secret put SERVICE_PASSWORD_HERMESAGENT
 npm run deploy
 ```
 
@@ -99,5 +110,5 @@ O frontend continua usando Supabase diretamente; estas rotas ainda não foram
 conectadas à UI. Login, sessão e logout também continuam no Supabase nesta fase.
 Antes de migrar o frontend, valide cada fluxo com dados de teste, configure os
 bindings/segredos e aplique as migrations no D1 remoto explicitamente. Fluxos
-de IA e quaisquer operações ainda não cobertas pelos recursos listados acima
-continuam pendentes.
+de IA com provedores externos além da integração Hermes configurável continuam
+pendentes.

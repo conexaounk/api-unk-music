@@ -32,6 +32,7 @@ import {
   saveProducer,
   updateProfile,
 } from "./features/people/server/worker";
+import { hermesAIRequest } from "./features/artists/server/ai";
 import {
   appDashboardRequest,
   appFileRequest,
@@ -114,6 +115,12 @@ async function route(request: Request, env: ArtistWorkerEnv): Promise<Response> 
     return appDashboardRequest(request, env);
   if (path === "/api/app/public/presskit" && method === "GET")
     return appPublicPresskitRequest(request, env);
+  if (path === "/api/ai/chat" && method === "POST")
+    return hermesAIRequest(request, env, "chat");
+  if (path === "/api/ai/summary" && method === "POST")
+    return hermesAIRequest(request, env, "summary");
+  if (path === "/api/ai/dossier" && method === "POST")
+    return hermesAIRequest(request, env, "dossier");
 
   const appFile = path.match(/^\/api\/app\/files\/([^/]+)$/);
   if (appFile && ["GET", "POST", "DELETE"].includes(method))

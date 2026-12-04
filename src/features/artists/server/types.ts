@@ -41,6 +41,9 @@ export interface ArtistWorkerEnv {
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_ANON_KEY?: string;
   CORS_ORIGINS?: string;
+  SERVICE_URL_HERMESAGENT?: string;
+  SERVICE_FQDN_HERMESAGENT?: string;
+  SERVICE_PASSWORD_HERMESAGENT?: string;
 }
 
 export interface PagesFunctionContext {
