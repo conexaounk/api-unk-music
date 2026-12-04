@@ -52,7 +52,12 @@ As áreas operacionais estão disponíveis pelo CRUD `/api/app/:resource`:
 `shared-media-links`. Agenda e projetos são filtrados pelo usuário autenticado;
 contratos, mídia e configurações continuam restritos a administradores.
 
-Login, sessão e logout continuam no Supabase nesta fase. O Worker valida o Bearer token do Supabase, mas perfis, permissões, DJs e produtores são lidos do D1 com nomes de tabelas e campos em português. A UI continua apontando para o Supabase por enquanto; nenhum arquivo do frontend foi alterado nesta migração.
+Login, sessão e logout continuam no Supabase. O Worker valida o Bearer token do
+Supabase, mas os recursos que já foram extraídos são lidos e gravados no D1,
+com arquivos nos buckets R2. O frontend aponta para `https://api.sejaunk.app`
+quando `VITE_UNK_API_URL` não é informado; nesta etapa, a UI ativa o Worker
+explicitamente para Projetos com `VITE_UNK_WORKER_RESOURCES=projects` e mantém
+as demais áreas previstas no contrato em Supabase.
 
 ## Dependências de produção
 
@@ -91,13 +96,11 @@ npx wrangler secret put SUPABASE_URL
 npm run deploy
 ```
 
-Depois do deploy, valide `GET /health` e cada fluxo com dados de teste antes de alterar o frontend para usar a URL do Worker.
+Depois do deploy, valide `GET /health`, o preflight CORS e os fluxos autenticados
+com dados de teste. Configure `CORS_ORIGINS` para os domínios reais do portal.
 
-## Próximas etapas
+## Limites desta etapa
 
-O frontend continua usando Supabase diretamente; estas rotas ainda não foram
-conectadas à UI. Login, sessão e logout também continuam no Supabase nesta fase.
-Antes de migrar o frontend, valide cada fluxo com dados de teste, configure os
-bindings/segredos e aplique as migrations no D1 remoto explicitamente. Fluxos
-de IA e quaisquer operações ainda não cobertas pelos recursos listados acima
-continuam pendentes.
+O Worker não substitui o Supabase Auth. Fluxos de IA e as áreas explicitamente
+mantidas no Supabase pelo contrato do portal continuam fora da extração para
+evitar duplicar RPCs, políticas e Storage durante a migração incremental.
