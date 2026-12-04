@@ -6,6 +6,7 @@ import {
   json,
   readJson,
   requireIntakeAdmin,
+  requireUserId,
 } from "../../artists/server/worker";
 import type { ArtistWorkerEnv } from "../../artists/server/types";
 
@@ -17,6 +18,7 @@ type ResourceConfig = {
   intakeScoped?: boolean;
   jsonFields?: string[];
   booleanFields?: string[];
+  ownerField?: string;
 };
 
 const resources: Record<string, ResourceConfig> = {
@@ -68,6 +70,7 @@ const resources: Record<string, ResourceConfig> = {
     booleanFields: ["shared_with_admin"],
     fields: {
       id: "id",
+      company_name: "nome_empresa",
       name: "nome_empresa",
       address: "endereco",
       city: "cidade",
@@ -90,6 +93,7 @@ const resources: Record<string, ResourceConfig> = {
   "user-projects": {
     table: "projetos_usuarios",
     primaryKey: "id",
+    ownerField: "usuario_id",
     fields: {
       id: "id",
       user_id: "usuario_id",
@@ -187,6 +191,7 @@ const resources: Record<string, ResourceConfig> = {
   "agenda-items": {
     table: "itens_agenda",
     primaryKey: "id",
+    ownerField: "usuario_id",
     jsonFields: ["deliverables", "required_ids", "included_ids"],
     fields: {
       id: "id",
@@ -500,6 +505,27 @@ const resources: Record<string, ResourceConfig> = {
   },
 };
 
+const resourceAliases: Record<string, string> = {
+  agenda: "agenda-items",
+  agenda_items: "agenda-items",
+  "agenda-items": "agenda-items",
+  "admin-events": "admin-events",
+  admin_events: "admin-events",
+  projects: "user-projects",
+  "user-projects": "user-projects",
+  settings: "company-settings",
+  "company-settings": "company-settings",
+  company_settings: "company-settings",
+  contracts: "contracts",
+  media: "dj-media",
+  "dj-media": "dj-media",
+  dj_media: "dj-media",
+  "media-links": "shared-media-links",
+  shared_media_links: "shared-media-links",
+  "audio-settings": "audio-settings",
+  notifications: "notifications",
+};
+
 const idSchema = z.string().min(1).max(200);
 
 function reverseFields(config: ResourceConfig): Record<string, string> {
@@ -561,6 +587,16 @@ function placeholders(count: number): string {
   return Array.from({ length: count }, () => "?").join(", ");
 }
 
+async function requireResourceActor(
+  request: Request,
+  env: ArtistWorkerEnv,
+  config: ResourceConfig,
+): Promise<string> {
+  return config.ownerField
+    ? requireUserId(request, env)
+    : requireIntakeAdmin(request, env);
+}
+
 async function hashSha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -599,7 +635,8 @@ export async function appResourceRequest(
   resourceId?: string,
 ): Promise<Response> {
   return handleApi(async () => {
-    const config = resources[resourceName];
+    const canonicalResourceName = resourceAliases[resourceName] ?? resourceName;
+    const config = resources[canonicalResourceName];
     if (!config) throw new ApiError("Recurso não encontrado.", 404);
     const url = new URL(request.url);
     const intakeId = config.intakeScoped ? url.searchParams.get("intake_id") : null;
@@ -692,7 +729,7 @@ export async function appResourceRequest(
     }
 
     if (request.method === "GET" && !resourceId) {
-      await requireIntakeAdmin(request, env);
+      const resourceActorId = await requireResourceActor(request, env, config);
       const limit = Math.min(Number(url.searchParams.get("limit") ?? "100"), 500);
       if (!Number.isInteger(limit) || limit < 1) throw new ApiError("Limite inválido.", 400);
       const offset = Number(url.searchParams.get("offset") ?? "0");
@@ -704,6 +741,10 @@ export async function appResourceRequest(
       if (config.intakeScoped && intakeId) {
         clauses.push(`${config.fields.intake_id} = ?`);
         values.push(intakeId);
+      }
+      if (config.ownerField) {
+        clauses.push(`${config.ownerField} = ?`);
+        values.push(resourceActorId);
       }
       for (const [apiKey, rawValue] of url.searchParams.entries()) {
         if (["limit", "offset", "order", "direction", "intake_id"].includes(apiKey)) continue;
@@ -728,21 +769,21 @@ export async function appResourceRequest(
     }
 
     if (request.method === "GET" && resourceId) {
-      await requireIntakeAdmin(request, env);
+      const resourceActorId = await requireResourceActor(request, env, config);
       if (!idSchema.safeParse(resourceId).success)
         throw new ApiError("Registro não encontrado.", 404);
       const row = await env.DB.prepare(
         `SELECT * FROM ${config.table} WHERE ${config.primaryKey} = ?${
           config.intakeScoped ? ` AND ${config.fields.intake_id} = ?` : ""
-        }`,
+        }${config.ownerField ? ` AND ${config.ownerField} = ?` : ""}`,
       )
-        .bind(...(config.intakeScoped ? [resourceId, intakeId] : [resourceId]))
+        .bind(...(config.intakeScoped ? [resourceId, intakeId] : config.ownerField ? [resourceId, resourceActorId] : [resourceId]))
         .first<Record<string, unknown>>();
       if (!row) throw new ApiError("Registro não encontrado.", 404);
       return json(dbRow(config, row));
     }
 
-    await requireIntakeAdmin(request, env);
+    const resourceActorId = await requireResourceActor(request, env, config);
 
     if (request.method === "POST") {
       const input =
@@ -760,6 +801,7 @@ export async function appResourceRequest(
         delete safeInput.created_by;
       }
       const payload = dbPayload(config, safeInput);
+      if (config.ownerField) payload[config.ownerField] = resourceActorId;
       if (config.intakeScoped) {
         payload[config.fields.intake_id] = await assertIntakeExists(
           env,
@@ -887,6 +929,10 @@ export async function appResourceRequest(
         }
       }
       delete payload[config.primaryKey];
+      if (config.ownerField && payload[config.ownerField] !== undefined && payload[config.ownerField] !== resourceActorId) {
+        throw new ApiError("Não é permitido alterar o proprietário do registro.", 403);
+      }
+      if (config.ownerField) delete payload[config.ownerField];
       if (Object.values(config.fields).includes("atualizado_em"))
         payload.atualizado_em = new Date().toISOString();
       const keys = Object.keys(payload);
@@ -894,11 +940,11 @@ export async function appResourceRequest(
       const result = await env.DB.prepare(
         `UPDATE ${config.table} SET ${keys.map((key) => `${key} = ?`).join(", ")} WHERE ${config.primaryKey} = ?${
           config.intakeScoped ? ` AND ${config.fields.intake_id} = ?` : ""
-        }`,
+        }${config.ownerField ? ` AND ${config.ownerField} = ?` : ""}`,
       )
         .bind(
           ...keys.map((key) => payload[key] as string | number | null),
-          ...(config.intakeScoped ? [resourceId, intakeId] : [resourceId]),
+          ...(config.intakeScoped ? [resourceId, intakeId] : config.ownerField ? [resourceId, resourceActorId] : [resourceId]),
         )
         .run();
       if (!result.success) throw new Error("Não foi possível atualizar o registro no D1.");
@@ -917,9 +963,9 @@ export async function appResourceRequest(
       const result = await env.DB.prepare(
         `DELETE FROM ${config.table} WHERE ${config.primaryKey} = ?${
           config.intakeScoped ? ` AND ${config.fields.intake_id} = ?` : ""
-        }`,
+        }${config.ownerField ? ` AND ${config.ownerField} = ?` : ""}`,
       )
-        .bind(...(config.intakeScoped ? [resourceId, intakeId] : [resourceId]))
+        .bind(...(config.intakeScoped ? [resourceId, intakeId] : config.ownerField ? [resourceId, resourceActorId] : [resourceId]))
         .run();
       if (!result.success) throw new Error("Não foi possível excluir o registro no D1.");
       if (result.meta?.changes === 0) throw new ApiError("Registro não encontrado.", 404);
