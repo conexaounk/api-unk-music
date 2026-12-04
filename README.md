@@ -46,6 +46,12 @@ e sua expiração. Uploads são limitados a 20 MB para `artist-files` e 50 MB pa
 A migration `0006_artist_workspace.sql` adiciona as tabelas D1 de tarefas e
 marcos do espaço do artista.
 
+As áreas operacionais estão disponíveis pelo CRUD `/api/app/:resource`:
+`agenda-items`/`agenda` e `admin-events`, `user-projects`/`projects`,
+`company-settings`/`settings`, `contracts`, `dj-media`/`media` e
+`shared-media-links`. Agenda e projetos são filtrados pelo usuário autenticado;
+contratos, mídia e configurações continuam restritos a administradores.
+
 Login, sessão e logout continuam no Supabase nesta fase. O Worker valida o Bearer token do Supabase, mas perfis, permissões, DJs e produtores são lidos do D1 com nomes de tabelas e campos em português. A UI continua apontando para o Supabase por enquanto; nenhum arquivo do frontend foi alterado nesta migração.
 
 ## Dependências de produção
