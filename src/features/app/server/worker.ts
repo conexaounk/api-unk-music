@@ -503,6 +503,48 @@ const resources: Record<string, ResourceConfig> = {
       updated_at: "atualizado_em",
     },
   },
+  "artist-intakes": {
+    table: "cadastros_artistas",
+    primaryKey: "id",
+    jsonFields: ["answers"],
+    readOnlyFields: ["created_by", "token_hash", "expires_at"],
+    fields: {
+      id: "id", artist_name: "nome_artista", artist_user_id: "usuario_artista_id",
+      genre: "genero", status: "situacao", answers: "respostas", consented_at: "consentimento_em",
+      created_at: "criado_em", created_by: "criado_por", expires_at: "expira_em", notes: "notas_internas",
+      logo_name: "nome_logo", logo_path: "caminho_logo", questionnaire_version: "versao_questionario",
+      submitted_at: "enviado_em", updated_at: "atualizado_em", workspace_released_at: "area_liberada_em",
+      token_hash: "hash_token",
+    },
+  },
+  "artistic-service-requests": {
+    table: "solicitacoes_servico_artistico",
+    primaryKey: "id",
+    jsonFields: ["attachments", "identity_info", "links", "needs", "objectives", "project_info"],
+    booleanFields: ["privacy_confirmed"],
+    fields: {
+      id: "id", artist_name: "nome_artista", artist_user_id: "usuario_artista_id", attachments: "anexos",
+      city_state: "cidade_estado", created_at: "criado_em", email: "email", full_name: "nome_completo",
+      identity_info: "dados_identidade", internal_notes: "notas_internas", links: "links", needs: "necessidades",
+      next_step: "proxima_etapa", objectives: "objetivos", privacy_confirmed: "privacidade_confirmada",
+      project_info: "dados_projeto", source_intake_id: "cadastro_origem_id", status: "situacao",
+      updated_at: "atualizado_em", website: "site", whatsapp: "whatsapp",
+    },
+  },
+  "artistic-service-proposals": {
+    table: "propostas_servico_artistico",
+    primaryKey: "id",
+    readOnlyFields: ["private_token", "created_by"],
+    jsonFields: ["artist_selection", "scope"],
+    fields: {
+      id: "id", accepted_at: "aceito_em", accepted_name: "nome_aceite", artist_comment: "comentario_artista",
+      artist_selection: "selecao_artista", artist_selection_saved_at: "selecao_artista_salva_em",
+      created_at: "criado_em", created_by: "criado_por", private_token: "token_privado", request_id: "solicitacao_id",
+      responded_at: "respondido_em", responded_by_user: "respondido_por_usuario", scope: "escopo",
+      sent_at: "enviado_em", status: "situacao", title: "titulo", total: "valor_total",
+      updated_at: "atualizado_em", valid_until: "valido_ate", version: "versao",
+    },
+  },
 };
 
 const resourceAliases: Record<string, string> = {
@@ -524,6 +566,18 @@ const resourceAliases: Record<string, string> = {
   shared_media_links: "shared-media-links",
   "audio-settings": "audio-settings",
   notifications: "notifications",
+  intakes: "artist-intakes",
+  "artist-intakes": "artist-intakes",
+  requests: "artistic-service-requests",
+  "artistic-service-requests": "artistic-service-requests",
+  service_requests: "artistic-service-requests",
+  proposals: "artistic-service-proposals",
+  "artistic-service-proposals": "artistic-service-proposals",
+  service_proposals: "artistic-service-proposals",
+  "service-catalog": "service-catalog",
+  service_catalog: "service-catalog",
+  "investment-ranges": "investment-ranges",
+  investment_ranges: "investment-ranges",
 };
 
 const idSchema = z.string().min(1).max(200);

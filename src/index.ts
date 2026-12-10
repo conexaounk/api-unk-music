@@ -19,6 +19,7 @@ import {
   saveArtistProposalDraft,
   sendArtistProposal,
 } from "./features/artists/server/proposals";
+import { activateArtistContract } from "./features/artists/server/contracts";
 import {
   deleteProducer,
   getDj,
@@ -108,8 +109,12 @@ async function route(request: Request, env: ArtistWorkerEnv): Promise<Response> 
     return uploadArtistIntakeLogo(request, env);
   if (path === "/api/artist-proposals/draft" && method === "POST")
     return saveArtistProposalDraft(request, env);
-  if (path === "/api/artist-proposals/public" && method === "POST")
+  if (path === "/api/artist-proposals/public" && ["GET", "POST"].includes(method))
     return publicArtistProposal(request, env);
+  if (path === "/api/artist-proposals/respond" && method === "POST")
+    return publicArtistProposal(request, env);
+  if (path === "/api/artist-contracts/activate" && method === "POST")
+    return activateArtistContract(request, env);
   if (path === "/api/app/dashboard" && method === "GET")
     return appDashboardRequest(request, env);
   if (path === "/api/app/public/presskit" && method === "GET")

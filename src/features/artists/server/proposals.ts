@@ -373,7 +373,13 @@ export async function publicArtistProposal(
   env: ArtistWorkerEnv,
 ): Promise<Response> {
   return handleApi(async () => {
-    const parsed = publicProposalActionSchema.safeParse(await readJson(request));
+    const input = request.method === "GET"
+      ? { action: "get", token: new URL(request.url).searchParams.get("token") }
+      : await readJson(request);
+    const compatibilityInput = new URL(request.url).pathname.endsWith("/respond") && isRecord(input)
+      ? { ...input, action: "respond" }
+      : input;
+    const parsed = publicProposalActionSchema.safeParse(compatibilityInput);
     if (!parsed.success) throw new ApiError("Dados da proposta inválidos.", 400);
 
     if (parsed.data.action === "get") {

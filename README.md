@@ -17,6 +17,9 @@ Este repositório separa do `unkportal` a API que já estava implementada em `fu
 - `POST /api/artist-proposals/draft`
 - `POST /api/artist-proposals/:proposalId/send`
 - `POST /api/artist-proposals/public`
+- `GET /api/artist-proposals/public?token=...`
+- `POST /api/artist-proposals/respond`
+- `POST /api/artist-contracts/activate`
 - `GET /api/perfis`
 - `GET /api/perfis/me`
 - `GET|PUT /api/perfis/:perfilId`
