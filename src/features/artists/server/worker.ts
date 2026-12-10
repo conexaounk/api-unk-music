@@ -110,9 +110,15 @@ export async function requireUserId(
   if (!token || token.split(".").length !== 3)
     throw new ApiError("Sessão não autorizada.", 401);
 
-  const supabaseUrl = env.SUPABASE_URL;
-  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
+  const supabaseUrl =
+    env.SUPABASE_URL?.trim() || "https://ezbbifzmnghlzdcxrbqj.supabase.co";
+  const publishableKey =
+    env.SUPABASE_PUBLISHABLE_KEY?.trim() || env.VITE_SUPABASE_ANON_KEY?.trim();
   if (!supabaseUrl || !publishableKey) {
+    console.error("[artist-worker] Supabase auth configuration missing", {
+      hasSupabaseUrl: Boolean(supabaseUrl),
+      hasPublishableKey: Boolean(publishableKey),
+    });
     throw new ApiError("A autenticação do Worker não está configurada.", 503);
   }
   const supabase = createClient(supabaseUrl, publishableKey, {

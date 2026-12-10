@@ -38,6 +38,7 @@ export interface ArtistWorkerEnv {
   DJ_PRESSKIT: R2Bucket;
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
+  VITE_SUPABASE_ANON_KEY?: string;
   CORS_ORIGINS?: string;
 }
 
