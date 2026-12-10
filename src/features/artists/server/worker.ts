@@ -84,8 +84,8 @@ export async function requireUserId(request: Request, env: ArtistWorkerEnv): Pro
   const token = authorization.slice("Bearer ".length).trim();
   if (!token || token.split(".").length !== 3) throw new ApiError("Sessão não autorizada.", 401);
 
-  const supabaseUrl = env.SUPABASE_URL ?? env.VITE_SUPABASE_URL;
-  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY ?? env.VITE_SUPABASE_ANON_KEY;
+  const supabaseUrl = env.SUPABASE_URL;
+  const publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
   if (!supabaseUrl || !publishableKey) {
     throw new ApiError("A autenticação do Worker não está configurada.", 503);
   }

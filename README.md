@@ -127,9 +127,9 @@ npm run deploy
 ```
 
 Depois do deploy, valide `GET /health`, o preflight CORS e os fluxos autenticados
-com dados de teste. Durante a construção, `CORS_ORIGINS = "*"` libera qualquer
-origem no navegador; isso não remove a autenticação Bearer nem as permissões das
-rotas. Antes da produção, restrinja `CORS_ORIGINS` aos domínios oficiais.
+com dados de teste. `CORS_ORIGINS` é restrito aos domínios oficiais do portal;
+os bindings `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` são provisionados como
+secrets do Worker e não devem ser incluídos neste arquivo.
 
 ## Limites desta etapa
 
