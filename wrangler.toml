@@ -21,8 +21,13 @@ persist = true
 [observability.issues]
 enabled = true
 
+
+# ...
 [vars]
 CORS_ORIGINS = "*"
+VITE_SUPABASE_URL = "https://ezbbifzmnghlzdcxrbqj.supabase.co\n"
+# ...
+
 
 [[d1_databases]]
 binding = "DB"
