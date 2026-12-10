@@ -49,6 +49,33 @@ e sua expiração. Uploads são limitados a 20 MB para `artist-files` e 50 MB pa
 A migration `0006_artist_workspace.sql` adiciona as tabelas D1 de tarefas e
 marcos do espaço do artista.
 
+## Workspace administrativo
+
+O Worker disponibiliza os recursos administrativos do workspace em
+`/api/app/artist-workspace-posts`, `artist-workspace-files`,
+`artist-workspace-file-comments`, `artist-workspace-decisions`,
+`artist-workspace-tasks`, `artist-workspace-milestones` e
+`artist-workspace-agenda`. As rotas usam o CRUD genérico
+`/api/app/:resource`. Posts, arquivos, decisões, tarefas e marcos recebem
+`intake_id` no corpo ao criar e na query string ao ler ou alterar. A agenda
+usa `intake_id` na query string em todas as operações e deriva o usuário-alvo
+do cadastro vinculado.
+Comentários recebem `intake_id` na query string; a criação também recebe
+`file_id` no corpo.
+
+Arquivos do Creative Studio são enviados primeiro para
+`/api/app/files/artist-files`, com chave no formato
+`artist/{intakeId}/studio/{pasta}/{uuid}-{nome}`, e depois registrados em
+`artist-workspace-files`. Os prefixos permitem separar os materiais de cada
+artista por área e pasta no mesmo bucket R2.
+Tamanho, tipo e versão do arquivo são preenchidos pelo Worker. Atualizações e
+exclusões de recursos vinculados a um artista exigem a versão observada em
+`updated_at`; uma versão obsoleta retorna HTTP 409.
+
+Esses endpoints são administrativos. A leitura autenticada pelo próprio
+artista e a regra de quais posts estão visíveis no portal ainda precisam ser
+implementadas antes de abrir o workspace para artistas.
+
 As áreas operacionais estão disponíveis pelo CRUD `/api/app/:resource`:
 `agenda-items`/`agenda` e `admin-events`, `user-projects`/`projects`,
 `company-settings`/`settings`, `contracts`, `dj-media`/`media` e

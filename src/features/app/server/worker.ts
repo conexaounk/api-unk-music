@@ -19,6 +19,7 @@ type ResourceConfig = {
   jsonFields?: string[];
   booleanFields?: string[];
   ownerField?: string;
+  ownerIntakeScoped?: boolean;
 };
 
 const resources: Record<string, ResourceConfig> = {
@@ -193,6 +194,24 @@ const resources: Record<string, ResourceConfig> = {
     primaryKey: "id",
     ownerField: "usuario_id",
     jsonFields: ["deliverables", "required_ids", "included_ids"],
+    fields: {
+      id: "id",
+      user_id: "usuario_id",
+      dj_id: "dj_id",
+      title: "titulo",
+      description: "descricao",
+      date: "data",
+      category: "categoria",
+      status: "situacao",
+      created_at: "criado_em",
+      updated_at: "atualizado_em",
+    },
+  },
+  "artist-workspace-agenda": {
+    table: "itens_agenda",
+    primaryKey: "id",
+    ownerField: "usuario_id",
+    ownerIntakeScoped: true,
     fields: {
       id: "id",
       user_id: "usuario_id",
@@ -440,7 +459,6 @@ const resources: Record<string, ResourceConfig> = {
       created_at: "criado_em",
       updated_at: "atualizado_em",
     },
-    jsonFields: ["checklist"],
   },
   "artist-workspace-posts": {
     table: "publicacoes_area_artista",
@@ -470,6 +488,7 @@ const resources: Record<string, ResourceConfig> = {
     table: "tarefas_area_artista",
     primaryKey: "id",
     intakeScoped: true,
+    jsonFields: ["checklist"],
     readOnlyFields: ["created_by"],
     fields: {
       id: "id",
@@ -645,7 +664,21 @@ async function requireResourceActor(
   request: Request,
   env: ArtistWorkerEnv,
   config: ResourceConfig,
+  intakeId: string | null,
 ): Promise<string> {
+  if (config.ownerIntakeScoped) {
+    await requireIntakeAdmin(request, env);
+    if (!intakeId) throw new ApiError("Informe o cadastro do artista.", 400);
+    const intake = await env.DB.prepare(
+      "SELECT usuario_artista_id FROM cadastros_artistas WHERE id = ?",
+    )
+      .bind(await assertIntakeExists(env, intakeId))
+      .first<{ usuario_artista_id: string | null }>();
+    if (!intake?.usuario_artista_id) {
+      throw new ApiError("O artista ainda não possui uma conta vinculada.", 409);
+    }
+    return intake.usuario_artista_id;
+  }
   return config.ownerField
     ? requireUserId(request, env)
     : requireIntakeAdmin(request, env);
@@ -693,9 +726,10 @@ export async function appResourceRequest(
     const config = resources[canonicalResourceName];
     if (!config) throw new ApiError("Recurso não encontrado.", 404);
     const url = new URL(request.url);
-    const intakeId = config.intakeScoped ? url.searchParams.get("intake_id") : null;
+    const intakeScoped = config.intakeScoped || config.ownerIntakeScoped;
+    const intakeId = intakeScoped ? url.searchParams.get("intake_id") : null;
     let authenticatedUserId: string | null = null;
-    if (config.intakeScoped && request.method !== "POST") {
+    if (intakeScoped && request.method !== "POST") {
       authenticatedUserId = await requireIntakeAdmin(request, env);
       await assertIntakeExists(env, intakeId);
     }
@@ -783,7 +817,7 @@ export async function appResourceRequest(
     }
 
     if (request.method === "GET" && !resourceId) {
-      const resourceActorId = await requireResourceActor(request, env, config);
+      const resourceActorId = await requireResourceActor(request, env, config, intakeId);
       const limit = Math.min(Number(url.searchParams.get("limit") ?? "100"), 500);
       if (!Number.isInteger(limit) || limit < 1) throw new ApiError("Limite inválido.", 400);
       const offset = Number(url.searchParams.get("offset") ?? "0");
@@ -823,7 +857,7 @@ export async function appResourceRequest(
     }
 
     if (request.method === "GET" && resourceId) {
-      const resourceActorId = await requireResourceActor(request, env, config);
+      const resourceActorId = await requireResourceActor(request, env, config, intakeId);
       if (!idSchema.safeParse(resourceId).success)
         throw new ApiError("Registro não encontrado.", 404);
       const row = await env.DB.prepare(
@@ -831,13 +865,17 @@ export async function appResourceRequest(
           config.intakeScoped ? ` AND ${config.fields.intake_id} = ?` : ""
         }${config.ownerField ? ` AND ${config.ownerField} = ?` : ""}`,
       )
-        .bind(...(config.intakeScoped ? [resourceId, intakeId] : config.ownerField ? [resourceId, resourceActorId] : [resourceId]))
+        .bind(
+          resourceId,
+          ...(config.intakeScoped ? [intakeId] : []),
+          ...(config.ownerField ? [resourceActorId] : []),
+        )
         .first<Record<string, unknown>>();
       if (!row) throw new ApiError("Registro não encontrado.", 404);
       return json(dbRow(config, row));
     }
 
-    const resourceActorId = await requireResourceActor(request, env, config);
+    const resourceActorId = await requireResourceActor(request, env, config, intakeId);
 
     if (request.method === "POST") {
       const input =
@@ -854,6 +892,7 @@ export async function appResourceRequest(
       } else if (config.readOnlyFields?.includes("created_by")) {
         delete safeInput.created_by;
       }
+      if (config.ownerIntakeScoped) delete safeInput.intake_id;
       const payload = dbPayload(config, safeInput);
       if (config.ownerField) payload[config.ownerField] = resourceActorId;
       if (config.intakeScoped) {
@@ -924,22 +963,13 @@ export async function appResourceRequest(
       const body = await readJson(request);
       if (!isRecord(body)) throw new ApiError("Corpo inválido.", 400);
       const expectedUpdatedAt = typeof body.updated_at === "string" ? body.updated_at : null;
-      if (expectedUpdatedAt && config.intakeScoped) {
-        const current = await env.DB.prepare(
-          `SELECT ${config.fields.updated_at} AS updated_at FROM ${config.table}
-            WHERE ${config.primaryKey} = ? AND ${config.fields.intake_id} = ?`,
-        )
-          .bind(resourceId, intakeId)
-          .first<{ updated_at: string | null }>();
-        if (!current || current.updated_at !== expectedUpdatedAt) {
-          throw new ApiError(
-            "O conteúdo foi alterado por outra pessoa. Atualize a página e tente novamente.",
-            409,
-          );
-        }
+      const versionScoped = config.intakeScoped || config.ownerIntakeScoped;
+      if (versionScoped && (!expectedUpdatedAt || !config.fields.updated_at)) {
+        throw new ApiError("Informe a versão atualizada do registro.", 400);
       }
       const safeInput = { ...body };
       delete safeInput.updated_at;
+      if (config.ownerIntakeScoped) delete safeInput.intake_id;
       if (resourceName === "artist-workspace-files") {
         delete safeInput.version;
         delete safeInput.size;
@@ -1010,15 +1040,27 @@ export async function appResourceRequest(
       const result = await env.DB.prepare(
         `UPDATE ${config.table} SET ${keys.map((key) => `${key} = ?`).join(", ")} WHERE ${config.primaryKey} = ?${
           config.intakeScoped ? ` AND ${config.fields.intake_id} = ?` : ""
-        }${config.ownerField ? ` AND ${config.ownerField} = ?` : ""}`,
+        }${config.ownerField ? ` AND ${config.ownerField} = ?` : ""}${
+          versionScoped ? ` AND ${config.fields.updated_at} = ?` : ""
+        }`,
       )
         .bind(
           ...keys.map((key) => payload[key] as string | number | null),
-          ...(config.intakeScoped ? [resourceId, intakeId] : config.ownerField ? [resourceId, resourceActorId] : [resourceId]),
+          resourceId,
+          ...(config.intakeScoped ? [intakeId] : []),
+          ...(config.ownerField ? [resourceActorId] : []),
+          ...(versionScoped ? [expectedUpdatedAt] : []),
         )
         .run();
       if (!result.success) throw new Error("Não foi possível atualizar o registro no D1.");
-      if (result.meta?.changes === 0) throw new ApiError("Registro não encontrado.", 404);
+      if (result.meta?.changes === 0) {
+        throw new ApiError(
+          versionScoped
+            ? "O conteúdo foi alterado por outra pessoa. Atualize a página e tente novamente."
+            : "Registro não encontrado.",
+          versionScoped ? 409 : 404,
+        );
+      }
       const row = await env.DB.prepare(
         `SELECT * FROM ${config.table} WHERE ${config.primaryKey} = ?`,
       )
@@ -1031,29 +1073,33 @@ export async function appResourceRequest(
     if (request.method === "DELETE") {
       if (!resourceId) throw new ApiError("Registro não encontrado.", 404);
       const expectedUpdatedAt = url.searchParams.get("updated_at");
-      if (expectedUpdatedAt && config.intakeScoped) {
-        const current = await env.DB.prepare(
-          `SELECT ${config.fields.updated_at} AS updated_at FROM ${config.table}
-            WHERE ${config.primaryKey} = ? AND ${config.fields.intake_id} = ?`,
-        )
-          .bind(resourceId, intakeId)
-          .first<{ updated_at: string | null }>();
-        if (!current || current.updated_at !== expectedUpdatedAt) {
-          throw new ApiError(
-            "O conteúdo foi alterado por outra pessoa. Atualize a página e tente novamente.",
-            409,
-          );
-        }
+      const versionScoped = config.intakeScoped || config.ownerIntakeScoped;
+      if (versionScoped && (!expectedUpdatedAt || !config.fields.updated_at)) {
+        throw new ApiError("Informe a versão atualizada do registro.", 400);
       }
       const result = await env.DB.prepare(
         `DELETE FROM ${config.table} WHERE ${config.primaryKey} = ?${
           config.intakeScoped ? ` AND ${config.fields.intake_id} = ?` : ""
-        }${config.ownerField ? ` AND ${config.ownerField} = ?` : ""}`,
+        }${config.ownerField ? ` AND ${config.ownerField} = ?` : ""}${
+          versionScoped ? ` AND ${config.fields.updated_at} = ?` : ""
+        }`,
       )
-        .bind(...(config.intakeScoped ? [resourceId, intakeId] : config.ownerField ? [resourceId, resourceActorId] : [resourceId]))
+        .bind(
+          resourceId,
+          ...(config.intakeScoped ? [intakeId] : []),
+          ...(config.ownerField ? [resourceActorId] : []),
+          ...(versionScoped ? [expectedUpdatedAt] : []),
+        )
         .run();
       if (!result.success) throw new Error("Não foi possível excluir o registro no D1.");
-      if (result.meta?.changes === 0) throw new ApiError("Registro não encontrado.", 404);
+      if (result.meta?.changes === 0) {
+        throw new ApiError(
+          versionScoped
+            ? "O conteúdo foi alterado por outra pessoa. Atualize a página e tente novamente."
+            : "Registro não encontrado.",
+          versionScoped ? 409 : 404,
+        );
+      }
       return json({ deleted: true, id: resourceId });
     }
 
