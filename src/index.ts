@@ -43,6 +43,11 @@ import {
   appPublicPresskitRequest,
   appResourceRequest,
 } from "./features/app/server/worker";
+import {
+  createArtistGrowthSnapshot,
+  generateWithHermes,
+  getArtistGrowth,
+} from "./features/artists/server/hermes";
 
 const jsonHeaders = { "content-type": "application/json; charset=utf-8" };
 
@@ -123,6 +128,12 @@ async function route(
     return saveProducer(request, env);
   if (path === "/api/artist-intakes" && method === "GET")
     return getArtistIntakes(request, env);
+  if (path === "/api/hermes/generate" && method === "POST")
+    return generateWithHermes(request, env);
+  if (path === "/api/artist-growth" && method === "GET")
+    return getArtistGrowth(request, env);
+  if (path === "/api/artist-growth" && method === "POST")
+    return createArtistGrowthSnapshot(request, env);
   if (path === "/api/artist-intakes" && method === "POST")
     return createArtistIntake(request, env);
   if (path === "/api/artist-intakes/managed" && method === "POST")

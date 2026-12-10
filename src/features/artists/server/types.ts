@@ -39,6 +39,9 @@ export interface ArtistWorkerEnv {
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
   VITE_SUPABASE_ANON_KEY?: string;
+  SERVICE_URL_HERMESAGENT?: string;
+  SERVICE_USER_HERMESAGENT?: string;
+  SERVICE_PASSWORD_HERMESAGENT?: string;
   CORS_ORIGINS?: string;
 }
 
