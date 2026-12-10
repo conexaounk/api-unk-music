@@ -48,6 +48,12 @@ import {
   generateWithHermes,
   getArtistGrowth,
 } from "./features/artists/server/hermes";
+import {
+  createCreativeProject,
+  getCreativeProjectMessages,
+  listCreativeProjects,
+  sendCreativeProjectMessage,
+} from "./features/artists/server/creative";
 
 const jsonHeaders = { "content-type": "application/json; charset=utf-8" };
 
@@ -134,6 +140,15 @@ async function route(
     return getArtistGrowth(request, env);
   if (path === "/api/artist-growth" && method === "POST")
     return createArtistGrowthSnapshot(request, env);
+  if (path === "/api/creative-projects" && method === "GET")
+    return listCreativeProjects(request, env);
+  if (path === "/api/creative-projects" && method === "POST")
+    return createCreativeProject(request, env);
+  const creativeMessages = path.match(/^\/api\/creative-projects\/([^/]+)\/messages$/);
+  if (creativeMessages && method === "GET")
+    return getCreativeProjectMessages(request, env, creativeMessages[1]!);
+  if (creativeMessages && method === "POST")
+    return sendCreativeProjectMessage(request, env, creativeMessages[1]!);
   if (path === "/api/artist-intakes" && method === "POST")
     return createArtistIntake(request, env);
   if (path === "/api/artist-intakes/managed" && method === "POST")
