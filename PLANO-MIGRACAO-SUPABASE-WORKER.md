@@ -1,64 +1,186 @@
-# Migração do Supabase para Worker, D1 e R2
+# Plano de migração do Supabase para Worker, D1 e R2
 
 ## Decisão de arquitetura
 
-O Supabase permanece somente como provedor de autenticação. O portal continua obtendo o JWT pelo Supabase Auth e envia `Authorization: Bearer ...` ao Worker. O Worker valida o token com `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`, mas lê e grava os dados no D1 e os arquivos no R2.
+O Supabase permanece somente como provedor de autenticação. O portal obtém a sessão pelo Supabase Auth e envia o JWT ao Worker. O Worker valida o token com o Supabase Auth, mas lê e grava dados no D1 e arquivos no R2.
 
-O schema D1 usa nomes em português. A API do Worker mantém nomes de campos em inglês para não quebrar os componentes do portal. O mapeamento fica centralizado em `src/features/app/server/worker.ts`.
+O schema do D1 permanece em português. A API do Worker usa campos em inglês para evitar alterações desnecessárias nos componentes do portal. O mapeamento fica centralizado em `src/features/app/server/worker.ts`.
 
-## Inventário encontrado no portal
+A migração será feita por módulo. Cada corte remove as chamadas de banco e storage do Supabase daquele módulo, mantém o Auth e termina com testes, build e publicação separados.
 
-As tabelas usadas diretamente pelo frontend são `profiles`, `djs`, `producers`, `admin_events`, `event_djs`, `agenda_items`, `user_projects`, `company_settings`, `dj_media`, `shared_media_links`, `notifications`, `frases_welcome`, `login_audio_config`, `artist_intakes`, `artistic_service_requests`, `artistic_service_catalog`, `artistic_service_investment_ranges`, `artistic_service_proposals`, `artist_workspace_files`, `artist_workspace_file_comments`, `artist_workspace_decisions`, `artist_workspace_posts` e `unk_artist_dossiers`. Também existem RPCs para criação de intake, dossiê, proposta e resposta pública.
+## Estado já concluído
 
-A primeira versão do Worker já cobria o CRUD administrativo traduzido, intake público, propostas, dossiê, workspace, dashboard, presskit e dois buckets R2. As lacunas principais eram a compatibilidade de leitura pública de proposta, a exposição dos recursos de solicitações/propostas/intakes pelo CRUD comum e a documentação dos recursos que ainda não estavam migrados no frontend.
+As seguintes áreas já usam o Worker no frontend:
 
-## Estado após esta etapa
+- Intakes administrativos e listagem de artistas.
+- Catálogo, solicitações, rascunhos e envio de propostas.
+- Leitura e resposta pública de propostas.
+- Ativação de contratos.
+- Respostas do intake e leitura de logos pelo R2.
+- Conteúdo do workspace, incluindo criação, edição e exclusão com controle de concorrência.
 
-- Mantidos os endpoints especializados de intake, dossiê e proposta, com validação de estado e autorização.
-- Adicionada leitura pública `GET /api/artist-proposals/public?token=...`, equivalente ao RPC `get_artistic_proposal_by_token`.
-- Adicionados aliases e recursos D1 para solicitações de serviço, propostas de serviço e cadastros de artistas, permitindo migração gradual sem acesso direto ao Postgres.
-- Mantido o endpoint POST de proposta pública para respostas, sem expor dados privados antes do envio.
-- Mantida a validação do JWT pelo Supabase Auth. Nenhum segredo de service role deve ser colocado no Worker.
+Commits atuais:
 
-## Matriz de migração do frontend
+- Backend: `7d3ae05`.
+- Frontend: `55317b9`.
 
-| Área | Rota Worker | D1/R2 | Estado |
+O Worker já possui rotas especializadas para dossiê, intake público, answers, propostas e contratos. Também possui CRUD genérico para recursos do workspace, pessoas, agenda, projetos, configurações, notificações e áudio.
+
+## Inventário restante do frontend
+
+As chamadas de dados que ainda não foram migradas estão concentradas nestes grupos:
+
+| Grupo | Arquivos principais | Dependências | Prontidão do Worker |
 |---|---|---|---|
-| Perfis e permissões | `/api/perfis`, `/api/perfis/me`, `/api/permissoes/me` | `perfis`, `administradores`, `papeis_usuarios` | Worker pronto |
-| DJs e produtores | `/api/djs`, `/api/produtores` | `djs`, `produtores` | Worker pronto |
-| Agenda e eventos | `/api/app/agenda-items`, `/api/app/admin-events`, `/api/app/event-djs` | `itens_agenda`, `eventos_admin`, `eventos_djs` | Worker pronto |
-| Projetos e configurações | `/api/app/projects`, `/api/app/settings` | `projetos_usuarios`, `configuracoes_empresa` | Worker pronto |
-| Mídia e presskit | `/api/app/media`, `/api/app/public/presskit` | `midias_dj`, `links_midias_compartilhadas`, R2 | Worker pronto |
-| Intake | `/api/artist-intakes/*`, `/api/app/artist-intakes` | `cadastros_artistas` | Worker pronto |
-| Solicitações e catálogo | `/api/app/artistic-service-requests`, `/api/app/service-catalog`, `/api/app/investment-ranges` | tabelas `solicitacoes_*`, `catalogo_*`, `faixas_*` | Worker pronto nesta etapa |
-| Propostas | `/api/artist-proposals/*`, `/api/app/artistic-service-proposals` | `propostas_servico_artistico` | Worker pronto nesta etapa |
-| Dossiê | `/api/artist-intakes/:id/dossier` | `dossies_artistas_unk` e R2 | Worker pronto |
-| Workspace | `/api/app/artist-workspace-*` | tabelas `*_area_artista` e R2 | Worker pronto |
-| Notificações | `/api/app/notifications` | `notificacoes_servico_artistico` | Worker pronto |
-| Áudio do login | `/api/app/audio-settings` | `configuracoes_audio_login` | CRUD pronto; upload R2 precisa ser apontado no frontend |
-| Auth | Supabase Auth | não migrar nesta fase | Mantido no Supabase |
+| Creative Studio | `useStudio.ts`, `useWorkspaceAdmin.ts` | CRUD de materiais, comentários, decisões e upload R2 | CRUD pronto; o frontend ainda usa o bucket Supabase `studio-files` |
+| Dossiê | `useDossier.ts` | Leitura, revisão, publicação, capa e resumo | Rotas de leitura, gravação e retirada de publicação prontas; upload de capa precisa usar R2 |
+| Intake público | `publicIntake.ts` | Leitura por token, salvamento e upload de logo | Rotas POST prontas; falta trocar o cliente frontend e seus testes |
+| Intake gerenciado e resumo | `managedIntake.functions.ts`, `summary.functions.ts` | Server functions e geração de resumo | Rota de intake gerenciado pronta; resumo ainda mistura geração e persistência no Supabase |
+| Áudio de login | `audioConfigService.ts` | CRUD, upload, URL e remoção | CRUD pronto; é preciso definir o bucket R2 e a rota de arquivo |
+| Projetos e configurações | `ProjectsPage.tsx`, `SettingsPage.tsx` | CRUD de projetos, perfil e configurações da empresa | Recursos Worker prontos |
+| Agenda e eventos | `AgendaPage.tsx` | Agenda, eventos e vínculos com DJs | Recursos Worker prontos |
+| DJs e produtores | `DJManagementPage.tsx`, `ProducersPage.tsx`, `djService.ts` | CRUD, mídias, presskit e associações | Rotas principais prontas; uploads e fluxos compostos precisam de adaptação |
+| Dashboard e layout | `DashboardPage.tsx`, `WorkspaceLayout.tsx` | consultas compostas, frases e permissões | Dashboard Worker pronto; layout deve manter somente checagens de Auth ou usar permissões do Worker |
+| Presskit público | `PublicPresskitPage.tsx`, `lib/presskit.ts` | leitura pública e arquivos | Rota pública do Worker pronta; necessita validar contrato com a página |
 
-## Sequência segura de migração
+Tipos importados de `integrations/supabase/types` não são chamadas de backend. Eles podem permanecer temporariamente, mas devem ser substituídos por tipos de API quando cada módulo for estabilizado.
 
-1. Aplicar as migrations no D1 remoto e conferir contagens por tabela antes de alterar o frontend.
-2. Configurar os segredos do Supabase Auth e as origens CORS reais no Worker.
-3. Validar `/health`, preflight, JWT inválido, usuário comum e administrador.
-4. Migrar uma área por vez. O primeiro corte recomendado é Projetos, seguido por Agenda e Configurações.
-5. Migrar propostas, dossiê e workspace depois de validar as regras de autorização com contas de gestor e artista.
-6. Migrar uploads para R2 e substituir URLs públicas do Supabase por URLs/rotas do Worker. Não copiar URLs antigas para novos registros.
-7. Fazer dupla leitura temporária no frontend, comparar respostas e só então remover a chamada Supabase de cada área.
-8. Manter o Supabase Postgres em modo somente leitura durante a janela de conferência. Desligar apenas quando não houver chamadas ativas e as contagens forem iguais.
+## Sequência recomendada
 
-## Critérios de aceite
+### 1. Migrar o Creative Studio
 
-- `pnpm run typecheck` do Worker sem erros.
-- Cada rota protegida rejeita ausência de Bearer token e respeita o papel do usuário.
-- Recursos com `ownerField` não permitem leitura ou alteração de registros de outro usuário.
-- Recursos do workspace exigem `intake_id` válido e não permitem mover registros entre artistas.
-- Propostas públicas só podem ser lidas quando já enviadas e só aceitam uma resposta válida dentro do prazo.
-- Uploads rejeitam traversal, arquivo vazio e tamanho acima do limite.
-- O frontend não usa service role nem acesso direto ao D1.
+Começar por `useStudio.ts`. O Worker já expõe:
 
-## Pendências para a troca do frontend
+- `GET /api/app/artist-workspace-files?intake_id=...`.
+- `POST`, `PATCH` e `DELETE` para `artist-workspace-files`.
+- `GET` e `POST` para `artist-workspace-file-comments`.
+- `GET`, `POST`, `PATCH` e `DELETE` para `artist-workspace-decisions`.
+- `POST /api/app/files/artist-files` para upload no R2.
+- `GET /api/app/files/artist-files?key=...` para leitura protegida.
 
-A troca completa do portal ainda deve ser feita por área. Os arquivos que permanecem com chamadas Supabase são os hooks de artistas, dossiê, proposta, workspace, áudio/login e alguns serviços legados. O Worker já possui o contrato necessário para que essas chamadas sejam substituídas sem alterar o schema D1.
+O frontend deve fazer upload no R2 antes de registrar o material no D1. O registro deve usar caminhos no formato `artist/{intakeId}/...`. Se o registro no D1 falhar, o frontend deve tentar remover o objeto recém-enviado, sem apagar arquivos antigos usados por outros registros.
+
+A edição e a exclusão devem enviar `updated_at` observado. O Worker já rejeita versões antigas com HTTP 409. Comentários devem usar `intake_id` e `file_id`; a autoria deve ser definida no Worker, não pelo navegador.
+
+Critérios de aceite:
+
+- Um gestor não acessa materiais de outro intake.
+- Um arquivo fora do prefixo do intake é rejeitado.
+- Upload, registro D1, leitura, edição e exclusão funcionam com R2.
+- Conflito de versão mostra uma mensagem para atualizar a página.
+- Arquivos antigos não são removidos ao substituir um material.
+
+### 2. Migrar o painel administrativo do workspace
+
+Depois de estabilizar `useStudio.ts`, migrar `useWorkspaceAdmin.ts`. Esse hook duplica parte da lógica do Studio e também acessa tarefas, posts, marcos, decisões e agenda.
+
+Mapeamento:
+
+- `tasks` → `/api/app/artist-workspace-tasks`.
+- `studio` → `/api/app/artist-workspace-files` e `/api/app/files/artist-files`.
+- `social` → `/api/app/artist-workspace-posts`.
+- `milestones` → `/api/app/artist-workspace-milestones`.
+- `decisions` → `/api/app/artist-workspace-decisions`.
+- `agenda` → `/api/app/agenda-items?user_id=...` ou uma rota específica se a autorização exigir consulta administrativa por artista.
+
+O hook deve compartilhar o cliente de upload e as funções de serialização com `useStudio`. Não deve manter um segundo cliente Supabase tipado como `workspaceDb`.
+
+Antes do corte, confirmar se o formulário administrativo precisa enviar `created_by`. Esse campo deve ser ignorado ou preenchido pelo Worker. O navegador não deve escolher o autor de uma operação.
+
+### 3. Migrar o dossiê e suas capas
+
+Migrar `useDossier.ts` usando:
+
+- `GET /api/artist-intakes/:id/dossier`.
+- `PUT /api/artist-intakes/:id/dossier`.
+- `POST /api/artist-intakes/:id/dossier/unpublish`.
+- Upload R2 por `/api/app/files/artist-files`.
+
+A revisão continua sendo controlada por `expectedRevision`. O Worker já usa atualização condicional no D1 e responde 409 quando a revisão mudou.
+
+A capa deve ser enviada para uma chave controlada, por exemplo `artist/{intakeId}/dossier-covers/{uuid}.webp`. O documento deve receber uma URL do Worker ou um identificador de arquivo compatível com leitura protegida. Não gravar novas URLs públicas do Supabase.
+
+A geração de resumo será separada da persistência. Primeiro, o hook deve salvar o resumo pelo endpoint do dossiê. Depois, `summary.functions.ts` e `dossier.functions.ts` devem ser migrados para que a geração também leia e grave pelo Worker. A geração de IA não deve receber credenciais D1 ou Supabase no navegador.
+
+### 4. Migrar o intake público
+
+Migrar `publicIntake.ts` somente depois de validar o fluxo com token expirado e token já concluído. O contrato existente no Worker é:
+
+- `POST /api/artist-intakes/public` com `{ action: "get", token }`.
+- `POST /api/artist-intakes/public` com `{ action: "save", token, answers, logoPath, logoName, finish, consent }`.
+- `POST /api/artist-intakes/logo` com `multipart/form-data` contendo `token` e `file`.
+
+Esse módulo não usa sessão autenticada. Portanto, ele deve chamar o Worker sem Bearer token e depender somente da validação do token de convite no Worker.
+
+O upload da logo deve continuar ocorrendo antes do salvamento das respostas. O Worker valida que o caminho pertence ao intake do token. Testar também arquivo vazio, tipo inválido, tamanho acima do limite e convite expirado.
+
+### 5. Migrar funções server-side de intake e resumo
+
+Substituir as consultas diretas nas funções:
+
+- `managedIntake.functions.ts` → `/api/artist-intakes/managed`.
+- `dossier.functions.ts` → endpoints do dossiê e, quando necessário, endpoint de geração de IA.
+- `summary.functions.ts` → endpoint de resumo ou fluxo server-side que persista no Worker.
+
+Essa etapa deve remover o uso de `context.supabase.from` e `context.supabase.rpc` para dados de negócio. O Supabase Auth pode continuar na camada de autenticação das server functions até que o chamador seja transferido para o cliente Worker.
+
+### 6. Migrar áudio do login
+
+Primeiro definir o armazenamento. A opção recomendada é usar uma chave R2 no bucket de arquivos do portal, com prefixo `login-audio/`, ou criar um binding dedicado se o áudio tiver política de retenção distinta.
+
+Depois:
+
+- Manter `/api/app/audio-settings` para CRUD no D1.
+- Usar uma rota de arquivo protegida para upload, leitura e remoção.
+- Trocar URLs públicas do Supabase por URLs do Worker ou Blob URLs obtidas com Bearer token.
+- Validar tamanho, MIME type e duração no frontend e no Worker.
+
+### 7. Migrar telas administrativas gerais
+
+A ordem sugerida é Projetos e Configurações, Agenda e Eventos, DJs e Produtores, Dashboard e Presskit público. Todas devem usar `artistWorkerRequest` e tipos de resposta próprios.
+
+Para fluxos compostos, não repetir no frontend joins que pertencem ao backend. Se uma tela precisa de várias tabelas para uma visão única, criar uma rota de consulta composta no Worker em vez de fazer várias consultas independentes do navegador.
+
+Uploads de DJ, produtor e presskit devem seguir o mesmo modelo do Studio: upload R2, registro D1 e limpeza compensatória se o registro falhar.
+
+## Regras de segurança para cada corte
+
+- O navegador nunca recebe service role ou acesso direto ao D1.
+- O Supabase só é chamado pelo frontend para Auth e obtenção do JWT.
+- Recursos com `intake_id` sempre validam o intake no Worker.
+- Recursos com proprietário filtram pelo usuário autenticado no Worker.
+- Campos de autoria, revisão, aprovação e timestamps não são confiados ao cliente.
+- Uploads recusam `..`, caminhos fora do prefixo permitido, arquivo vazio e tamanho acima do limite.
+- Operações de edição e exclusão enviam uma versão observada quando o dado é concorrente.
+- Rotas públicas aceitam apenas o token público específico do fluxo.
+
+## Validação por etapa
+
+Cada módulo deve cumprir esta sequência:
+
+1. Criar ou ajustar testes de contrato do Worker.
+2. Migrar o hook ou serviço sem alterar o formato usado pelos componentes.
+3. Adicionar testes do hook para sucesso, erro, autorização e concorrência.
+4. Executar lint dos arquivos alterados, suíte completa e build do frontend.
+5. Executar `pnpm run typecheck` no Worker.
+6. Conferir que `rg -n "supabase|supabase\.from|supabase\.rpc|supabase\.storage|supabase\.functions"` não encontra chamadas de dados no módulo migrado.
+7. Publicar backend e frontend em commits separados.
+8. Fazer smoke test com conta de gestor, artista quando aplicável, token público e arquivo R2.
+
+## Rollback
+
+Cada módulo deve ser publicado em um commit próprio. Se uma rota falhar em produção, o rollback do frontend deve apontar para o commit anterior sem desfazer as rotas do Worker. As rotas novas permanecem compatíveis durante a janela de observação.
+
+Não remover tabelas ou dados do Supabase durante a migração. Manter o Postgres em modo somente leitura até que todas as chamadas de dados tenham sido removidas, as contagens do D1 tenham sido conferidas e os smoke tests tenham passado.
+
+## Critérios para concluir a migração
+
+A migração estará concluída quando:
+
+- O frontend usar Supabase somente em Auth e nos tipos legados ainda não executados.
+- Todas as leituras e gravações de negócio passarem pelo Worker.
+- Todos os arquivos novos forem gravados no R2.
+- As tabelas D1 em português forem a fonte operacional do portal.
+- Os testes cobrirem autorização, isolamento por usuário/intake, concorrência e uploads.
+- Não existirem chamadas diretas de PostgREST, Storage, RPC ou Edge Functions para dados de negócio.
+- O Supabase Postgres puder ser desativado sem alterar o login.
