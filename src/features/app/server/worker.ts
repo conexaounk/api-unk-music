@@ -212,8 +212,10 @@ const resources: Record<string, ResourceConfig> = {
     primaryKey: "id",
     ownerField: "usuario_id",
     ownerIntakeScoped: true,
+    intakeScoped: true,
     fields: {
       id: "id",
+      intake_id: "cadastro_artista_id",
       user_id: "usuario_id",
       dj_id: "dj_id",
       title: "titulo",
@@ -464,6 +466,7 @@ const resources: Record<string, ResourceConfig> = {
     table: "publicacoes_area_artista",
     primaryKey: "id",
     intakeScoped: true,
+    booleanFields: ["portal_visible"],
     readOnlyFields: ["artist_feedback", "approved_at"],
     fields: {
       id: "id",
@@ -480,6 +483,7 @@ const resources: Record<string, ResourceConfig> = {
       link: "link",
       artist_feedback: "feedback_artista",
       approved_at: "aprovado_em",
+      portal_visible: "visivel_portal",
       created_at: "criado_em",
       updated_at: "atualizado_em",
     },
@@ -528,26 +532,60 @@ const resources: Record<string, ResourceConfig> = {
     jsonFields: ["answers"],
     readOnlyFields: ["created_by", "token_hash", "expires_at"],
     fields: {
-      id: "id", artist_name: "nome_artista", artist_user_id: "usuario_artista_id",
-      genre: "genero", status: "situacao", answers: "respostas", consented_at: "consentimento_em",
-      created_at: "criado_em", created_by: "criado_por", expires_at: "expira_em", notes: "notas_internas",
-      logo_name: "nome_logo", logo_path: "caminho_logo", questionnaire_version: "versao_questionario",
-      submitted_at: "enviado_em", updated_at: "atualizado_em", workspace_released_at: "area_liberada_em",
+      id: "id",
+      artist_name: "nome_artista",
+      artist_user_id: "usuario_artista_id",
+      genre: "genero",
+      status: "situacao",
+      answers: "respostas",
+      consented_at: "consentimento_em",
+      created_at: "criado_em",
+      created_by: "criado_por",
+      expires_at: "expira_em",
+      notes: "notas_internas",
+      logo_name: "nome_logo",
+      logo_path: "caminho_logo",
+      questionnaire_version: "versao_questionario",
+      submitted_at: "enviado_em",
+      updated_at: "atualizado_em",
+      workspace_released_at: "area_liberada_em",
       token_hash: "hash_token",
     },
   },
   "artistic-service-requests": {
     table: "solicitacoes_servico_artistico",
     primaryKey: "id",
-    jsonFields: ["attachments", "identity_info", "links", "needs", "objectives", "project_info"],
+    jsonFields: [
+      "attachments",
+      "identity_info",
+      "links",
+      "needs",
+      "objectives",
+      "project_info",
+    ],
     booleanFields: ["privacy_confirmed"],
     fields: {
-      id: "id", artist_name: "nome_artista", artist_user_id: "usuario_artista_id", attachments: "anexos",
-      city_state: "cidade_estado", created_at: "criado_em", email: "email", full_name: "nome_completo",
-      identity_info: "dados_identidade", internal_notes: "notas_internas", links: "links", needs: "necessidades",
-      next_step: "proxima_etapa", objectives: "objetivos", privacy_confirmed: "privacidade_confirmada",
-      project_info: "dados_projeto", source_intake_id: "cadastro_origem_id", status: "situacao",
-      updated_at: "atualizado_em", website: "site", whatsapp: "whatsapp",
+      id: "id",
+      artist_name: "nome_artista",
+      artist_user_id: "usuario_artista_id",
+      attachments: "anexos",
+      city_state: "cidade_estado",
+      created_at: "criado_em",
+      email: "email",
+      full_name: "nome_completo",
+      identity_info: "dados_identidade",
+      internal_notes: "notas_internas",
+      links: "links",
+      needs: "necessidades",
+      next_step: "proxima_etapa",
+      objectives: "objetivos",
+      privacy_confirmed: "privacidade_confirmada",
+      project_info: "dados_projeto",
+      source_intake_id: "cadastro_origem_id",
+      status: "situacao",
+      updated_at: "atualizado_em",
+      website: "site",
+      whatsapp: "whatsapp",
     },
   },
   "artistic-service-proposals": {
@@ -556,12 +594,26 @@ const resources: Record<string, ResourceConfig> = {
     readOnlyFields: ["private_token", "created_by"],
     jsonFields: ["artist_selection", "scope"],
     fields: {
-      id: "id", accepted_at: "aceito_em", accepted_name: "nome_aceite", artist_comment: "comentario_artista",
-      artist_selection: "selecao_artista", artist_selection_saved_at: "selecao_artista_salva_em",
-      created_at: "criado_em", created_by: "criado_por", private_token: "token_privado", request_id: "solicitacao_id",
-      responded_at: "respondido_em", responded_by_user: "respondido_por_usuario", scope: "escopo",
-      sent_at: "enviado_em", status: "situacao", title: "titulo", total: "valor_total",
-      updated_at: "atualizado_em", valid_until: "valido_ate", version: "versao",
+      id: "id",
+      accepted_at: "aceito_em",
+      accepted_name: "nome_aceite",
+      artist_comment: "comentario_artista",
+      artist_selection: "selecao_artista",
+      artist_selection_saved_at: "selecao_artista_salva_em",
+      created_at: "criado_em",
+      created_by: "criado_por",
+      private_token: "token_privado",
+      request_id: "solicitacao_id",
+      responded_at: "respondido_em",
+      responded_by_user: "respondido_por_usuario",
+      scope: "escopo",
+      sent_at: "enviado_em",
+      status: "situacao",
+      title: "titulo",
+      total: "valor_total",
+      updated_at: "atualizado_em",
+      valid_until: "valido_ate",
+      version: "versao",
     },
   },
 };
@@ -602,10 +654,15 @@ const resourceAliases: Record<string, string> = {
 const idSchema = z.string().min(1).max(200);
 
 function reverseFields(config: ResourceConfig): Record<string, string> {
-  return Object.fromEntries(Object.entries(config.fields).map(([api, db]) => [db, api]));
+  return Object.fromEntries(
+    Object.entries(config.fields).map(([api, db]) => [db, api]),
+  );
 }
 
-function dbRow(config: ResourceConfig, row: Record<string, unknown>): Record<string, unknown> {
+function dbRow(
+  config: ResourceConfig,
+  row: Record<string, unknown>,
+): Record<string, unknown> {
   const reverse = reverseFields(config);
   const mapped: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
@@ -613,7 +670,10 @@ function dbRow(config: ResourceConfig, row: Record<string, unknown>): Record<str
     if (!apiKey) continue;
     if (config.booleanFields?.includes(apiKey)) {
       mapped[apiKey] = value === null ? null : Boolean(value);
-    } else if (config.jsonFields?.includes(apiKey) && typeof value === "string") {
+    } else if (
+      config.jsonFields?.includes(apiKey) &&
+      typeof value === "string"
+    ) {
       try {
         mapped[apiKey] = JSON.parse(value) as unknown;
       } catch {
@@ -675,7 +735,10 @@ async function requireResourceActor(
       .bind(await assertIntakeExists(env, intakeId))
       .first<{ usuario_artista_id: string | null }>();
     if (!intake?.usuario_artista_id) {
-      throw new ApiError("O artista ainda não possui uma conta vinculada.", 409);
+      throw new ApiError(
+        "O artista ainda não possui uma conta vinculada.",
+        409,
+      );
     }
     return intake.usuario_artista_id;
   }
@@ -685,8 +748,13 @@ async function requireResourceActor(
 }
 
 async function hashSha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
 async function assertStudioFileScope(
@@ -701,14 +769,23 @@ async function assertStudioFileScope(
   )
     .bind(fileId, intakeId)
     .first<{ present: number }>();
-  if (!file) throw new ApiError("Material não encontrado para este artista.", 404);
+  if (!file)
+    throw new ApiError("Material não encontrado para este artista.", 404);
 }
 
-async function assertIntakeExists(env: ArtistWorkerEnv, intakeId: unknown): Promise<string> {
-  if (typeof intakeId !== "string" || !z.string().uuid().safeParse(intakeId).success) {
+async function assertIntakeExists(
+  env: ArtistWorkerEnv,
+  intakeId: unknown,
+): Promise<string> {
+  if (
+    typeof intakeId !== "string" ||
+    !z.string().uuid().safeParse(intakeId).success
+  ) {
     throw new ApiError("Cadastro de artista inválido.", 400);
   }
-  const intake = await env.DB.prepare("SELECT 1 AS present FROM cadastros_artistas WHERE id = ?")
+  const intake = await env.DB.prepare(
+    "SELECT 1 AS present FROM cadastros_artistas WHERE id = ?",
+  )
     .bind(intakeId)
     .first<{ present: number }>();
   if (!intake) throw new ApiError("Cadastro de artista não encontrado.", 404);
@@ -740,7 +817,10 @@ export async function appResourceRequest(
       scopedCommentAuthorId = await requireIntakeAdmin(request, env);
       const intakeId = url.searchParams.get("intake_id");
       if (!intakeId || !z.string().uuid().safeParse(intakeId).success) {
-        throw new ApiError("Informe o cadastro do artista para acessar os comentários.", 400);
+        throw new ApiError(
+          "Informe o cadastro do artista para acessar os comentários.",
+          400,
+        );
       }
       if (request.method === "POST") {
         const body = await readJson(request);
@@ -764,34 +844,51 @@ export async function appResourceRequest(
           if (!comment) throw new ApiError("Comentário não encontrado.", 404);
           fileId = comment.arquivo_id;
         }
-        if (!fileId) throw new ApiError("Informe o material para carregar comentários.", 400);
+        if (!fileId)
+          throw new ApiError(
+            "Informe o material para carregar comentários.",
+            400,
+          );
         await assertStudioFileScope(env, intakeId, fileId);
       }
     }
 
-    if (resourceName === "shared-media-links" && request.method === "POST" && !resourceId) {
+    if (
+      resourceName === "shared-media-links" &&
+      request.method === "POST" &&
+      !resourceId
+    ) {
       const userId = await requireIntakeAdmin(request, env);
       const body = await readJson(request);
       if (!isRecord(body) || typeof body.dj_id !== "string") {
         throw new ApiError("Informe o DJ para gerar o link.", 400);
       }
-      const durationDays = body.duration_days === undefined ? 7 : body.duration_days;
+      const durationDays =
+        body.duration_days === undefined ? 7 : body.duration_days;
       if (
         typeof durationDays !== "number" ||
         !Number.isInteger(durationDays) ||
         durationDays < 1 ||
         durationDays > 365
       ) {
-        throw new ApiError("A validade do link deve estar entre 1 e 365 dias.", 400);
+        throw new ApiError(
+          "A validade do link deve estar entre 1 e 365 dias.",
+          400,
+        );
       }
-      const dj = await env.DB.prepare("SELECT 1 AS present FROM djs WHERE id = ?")
+      const dj = await env.DB.prepare(
+        "SELECT 1 AS present FROM djs WHERE id = ?",
+      )
         .bind(body.dj_id)
         .first<{ present: number }>();
       if (!dj) throw new ApiError("DJ não encontrado.", 404);
-      const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-        byte.toString(16).padStart(2, "0"),
+      const token = Array.from(
+        crypto.getRandomValues(new Uint8Array(16)),
+        (byte) => byte.toString(16).padStart(2, "0"),
       ).join("");
-      const expiresAt = new Date(Date.now() + durationDays * 86400000).toISOString();
+      const expiresAt = new Date(
+        Date.now() + durationDays * 86400000,
+      ).toISOString();
       const tokenHash = await hashSha256(token);
       const id = crypto.randomUUID();
       const result = await env.DB.prepare(
@@ -812,16 +909,27 @@ export async function appResourceRequest(
           new Date().toISOString(),
         )
         .run();
-      if (!result.success) throw new Error("Não foi possível gerar o link do presskit.");
+      if (!result.success)
+        throw new Error("Não foi possível gerar o link do presskit.");
       return json({ id, share_token: token, expires_at: expiresAt }, 201);
     }
 
     if (request.method === "GET" && !resourceId) {
-      const resourceActorId = await requireResourceActor(request, env, config, intakeId);
-      const limit = Math.min(Number(url.searchParams.get("limit") ?? "100"), 500);
-      if (!Number.isInteger(limit) || limit < 1) throw new ApiError("Limite inválido.", 400);
+      const resourceActorId = await requireResourceActor(
+        request,
+        env,
+        config,
+        intakeId,
+      );
+      const limit = Math.min(
+        Number(url.searchParams.get("limit") ?? "100"),
+        500,
+      );
+      if (!Number.isInteger(limit) || limit < 1)
+        throw new ApiError("Limite inválido.", 400);
       const offset = Number(url.searchParams.get("offset") ?? "0");
-      if (!Number.isInteger(offset) || offset < 0) throw new ApiError("Offset inválido.", 400);
+      if (!Number.isInteger(offset) || offset < 0)
+        throw new ApiError("Offset inválido.", 400);
 
       const allowedDbFields = new Set(Object.values(config.fields));
       const clauses: string[] = [];
@@ -835,7 +943,12 @@ export async function appResourceRequest(
         values.push(resourceActorId);
       }
       for (const [apiKey, rawValue] of url.searchParams.entries()) {
-        if (["limit", "offset", "order", "direction", "intake_id"].includes(apiKey)) continue;
+        if (
+          ["limit", "offset", "order", "direction", "intake_id"].includes(
+            apiKey,
+          )
+        )
+          continue;
         const dbKey = config.fields[apiKey];
         if (!dbKey || !allowedDbFields.has(dbKey))
           throw new ApiError(`Filtro não permitido: ${apiKey}`, 400);
@@ -844,20 +957,34 @@ export async function appResourceRequest(
       }
 
       const orderParam = url.searchParams.get("order");
-      const orderField = orderParam ? (config.fields[orderParam] ?? orderParam) : config.primaryKey;
-      if (!allowedDbFields.has(orderField)) throw new ApiError("Ordenação inválida.", 400);
+      const orderField = orderParam
+        ? (config.fields[orderParam] ?? orderParam)
+        : config.primaryKey;
+      if (!allowedDbFields.has(orderField))
+        throw new ApiError("Ordenação inválida.", 400);
       const direction =
-        url.searchParams.get("direction")?.toLowerCase() === "desc" ? "DESC" : "ASC";
+        url.searchParams.get("direction")?.toLowerCase() === "desc"
+          ? "DESC"
+          : "ASC";
       const sql = `SELECT * FROM ${config.table}${clauses.length ? ` WHERE ${clauses.join(" AND ")}` : ""} ORDER BY ${orderField} ${direction} LIMIT ? OFFSET ?`;
       const result = await env.DB.prepare(sql)
         .bind(...values, limit, offset)
         .all<Record<string, unknown>>();
       if (!result.success) throw new Error("Não foi possível consultar o D1.");
-      return json({ data: result.results.map((row) => dbRow(config, row)), limit, offset });
+      return json({
+        data: result.results.map((row) => dbRow(config, row)),
+        limit,
+        offset,
+      });
     }
 
     if (request.method === "GET" && resourceId) {
-      const resourceActorId = await requireResourceActor(request, env, config, intakeId);
+      const resourceActorId = await requireResourceActor(
+        request,
+        env,
+        config,
+        intakeId,
+      );
       if (!idSchema.safeParse(resourceId).success)
         throw new ApiError("Registro não encontrado.", 404);
       const row = await env.DB.prepare(
@@ -875,7 +1002,12 @@ export async function appResourceRequest(
       return json(dbRow(config, row));
     }
 
-    const resourceActorId = await requireResourceActor(request, env, config, intakeId);
+    const resourceActorId = await requireResourceActor(
+      request,
+      env,
+      config,
+      intakeId,
+    );
 
     if (request.method === "POST") {
       const input =
@@ -892,16 +1024,30 @@ export async function appResourceRequest(
       } else if (config.readOnlyFields?.includes("created_by")) {
         delete safeInput.created_by;
       }
-      if (config.ownerIntakeScoped) delete safeInput.intake_id;
+      if (config.ownerIntakeScoped && !config.intakeScoped)
+        delete safeInput.intake_id;
       const payload = dbPayload(config, safeInput);
       if (config.ownerField) payload[config.ownerField] = resourceActorId;
       if (config.intakeScoped) {
+        const requestedIntakeId =
+          payload[config.fields.intake_id] ??
+          (config.ownerIntakeScoped ? intakeId : undefined);
         payload[config.fields.intake_id] = await assertIntakeExists(
           env,
-          payload[config.fields.intake_id],
+          requestedIntakeId,
         );
+        if (
+          config.ownerIntakeScoped &&
+          payload[config.fields.intake_id] !== intakeId
+        ) {
+          throw new ApiError(
+            "Não é permitido mover compromissos entre artistas.",
+            400,
+          );
+        }
         authenticatedUserId = await requireIntakeAdmin(request, env);
-        if (config.fields.created_by) payload[config.fields.created_by] = authenticatedUserId;
+        if (config.fields.created_by)
+          payload[config.fields.created_by] = authenticatedUserId;
       }
       if (resourceName === "artist-workspace-files") {
         const filePath = payload.caminho_armazenamento;
@@ -911,14 +1057,22 @@ export async function appResourceRequest(
           !filePath.startsWith(requiredPrefix) ||
           filePath.includes("..")
         ) {
-          throw new ApiError("O arquivo deve estar no espaço deste artista.", 400);
+          throw new ApiError(
+            "O arquivo deve estar no espaço deste artista.",
+            400,
+          );
         }
         const object = await env.ARTIST_FILES.get(filePath);
-        if (!object) throw new ApiError("Envie o arquivo ao R2 antes de registrá-lo.", 400);
+        if (!object)
+          throw new ApiError(
+            "Envie o arquivo ao R2 antes de registrá-lo.",
+            400,
+          );
         payload.versao = 1;
         payload.aprovacao = "pending";
         payload.tamanho = object.size;
-        payload.tipo = object.httpMetadata?.contentType ?? "application/octet-stream";
+        payload.tipo =
+          object.httpMetadata?.contentType ?? "application/octet-stream";
       }
       if (resourceName === "artist-workspace-file-comments") {
         payload.arquivo_id = scopedCommentFileId;
@@ -938,16 +1092,20 @@ export async function appResourceRequest(
       ) {
         payload.atualizado_em = now;
       }
-      if (!payload[config.primaryKey]) payload[config.primaryKey] = crypto.randomUUID();
+      if (!payload[config.primaryKey])
+        payload[config.primaryKey] = crypto.randomUUID();
       const finalKeys = Object.keys(payload);
       if (!finalKeys.length) throw new ApiError("Nenhum campo informado.", 400);
-      const values = finalKeys.map((key) => payload[key] as string | number | null);
+      const values = finalKeys.map(
+        (key) => payload[key] as string | number | null,
+      );
       const result = await env.DB.prepare(
         `INSERT INTO ${config.table} (${finalKeys.join(", ")}) VALUES (${placeholders(finalKeys.length)})`,
       )
         .bind(...values)
         .run();
-      if (!result.success) throw new Error("Não foi possível criar o registro no D1.");
+      if (!result.success)
+        throw new Error("Não foi possível criar o registro no D1.");
       const createdId = payload[config.primaryKey] as string;
       const row = await env.DB.prepare(
         `SELECT * FROM ${config.table} WHERE ${config.primaryKey} = ?`,
@@ -962,7 +1120,8 @@ export async function appResourceRequest(
       if (!resourceId) throw new ApiError("Registro não encontrado.", 404);
       const body = await readJson(request);
       if (!isRecord(body)) throw new ApiError("Corpo inválido.", 400);
-      const expectedUpdatedAt = typeof body.updated_at === "string" ? body.updated_at : null;
+      const expectedUpdatedAt =
+        typeof body.updated_at === "string" ? body.updated_at : null;
       const versionScoped = config.intakeScoped || config.ownerIntakeScoped;
       if (versionScoped && (!expectedUpdatedAt || !config.fields.updated_at)) {
         throw new ApiError("Informe a versão atualizada do registro.", 400);
@@ -991,8 +1150,13 @@ export async function appResourceRequest(
             WHERE ${config.primaryKey} = ? AND ${config.fields.intake_id} = ?`,
         )
           .bind(resourceId, intakeId)
-          .first<{ intake_id: string; version?: number; storage_path?: string | null }>();
-        if (!row) throw new ApiError("Registro não encontrado para este artista.", 404);
+          .first<{
+            intake_id: string;
+            version?: number;
+            storage_path?: string | null;
+          }>();
+        if (!row)
+          throw new ApiError("Registro não encontrado para este artista.", 404);
         if (resourceName === "artist-workspace-files") {
           existingStudioFile = {
             intake_id: row.intake_id,
@@ -1004,33 +1168,53 @@ export async function appResourceRequest(
           payload[config.fields.intake_id] !== undefined &&
           payload[config.fields.intake_id] !== intakeId
         ) {
-          throw new ApiError("Não é permitido mover registros entre artistas.", 400);
+          throw new ApiError(
+            "Não é permitido mover registros entre artistas.",
+            400,
+          );
         }
         delete payload[config.fields.intake_id];
       }
       if (resourceName === "artist-workspace-files" && existingStudioFile) {
         const newPath = payload.caminho_armazenamento;
-        if (newPath !== undefined && newPath !== existingStudioFile.storage_path) {
+        if (
+          newPath !== undefined &&
+          newPath !== existingStudioFile.storage_path
+        ) {
           const requiredPrefix = `artist/${existingStudioFile.intake_id}/`;
           if (
             typeof newPath !== "string" ||
             !newPath.startsWith(requiredPrefix) ||
             newPath.includes("..")
           ) {
-            throw new ApiError("O arquivo deve estar no espaço deste artista.", 400);
+            throw new ApiError(
+              "O arquivo deve estar no espaço deste artista.",
+              400,
+            );
           }
           const object = await env.ARTIST_FILES.get(newPath);
           if (!object)
-            throw new ApiError("Envie o arquivo ao R2 antes de atualizar o material.", 400);
+            throw new ApiError(
+              "Envie o arquivo ao R2 antes de atualizar o material.",
+              400,
+            );
           payload.versao = existingStudioFile.version + 1;
           payload.aprovacao = "pending";
           payload.tamanho = object.size;
-          payload.tipo = object.httpMetadata?.contentType ?? "application/octet-stream";
+          payload.tipo =
+            object.httpMetadata?.contentType ?? "application/octet-stream";
         }
       }
       delete payload[config.primaryKey];
-      if (config.ownerField && payload[config.ownerField] !== undefined && payload[config.ownerField] !== resourceActorId) {
-        throw new ApiError("Não é permitido alterar o proprietário do registro.", 403);
+      if (
+        config.ownerField &&
+        payload[config.ownerField] !== undefined &&
+        payload[config.ownerField] !== resourceActorId
+      ) {
+        throw new ApiError(
+          "Não é permitido alterar o proprietário do registro.",
+          403,
+        );
       }
       if (config.ownerField) delete payload[config.ownerField];
       if (Object.values(config.fields).includes("atualizado_em"))
@@ -1052,7 +1236,8 @@ export async function appResourceRequest(
           ...(versionScoped ? [expectedUpdatedAt] : []),
         )
         .run();
-      if (!result.success) throw new Error("Não foi possível atualizar o registro no D1.");
+      if (!result.success)
+        throw new Error("Não foi possível atualizar o registro no D1.");
       if (result.meta?.changes === 0) {
         throw new ApiError(
           versionScoped
@@ -1091,7 +1276,8 @@ export async function appResourceRequest(
           ...(versionScoped ? [expectedUpdatedAt] : []),
         )
         .run();
-      if (!result.success) throw new Error("Não foi possível excluir o registro no D1.");
+      if (!result.success)
+        throw new Error("Não foi possível excluir o registro no D1.");
       if (result.meta?.changes === 0) {
         throw new ApiError(
           versionScoped
@@ -1124,13 +1310,15 @@ export async function appFileRequest(
     if (request.method === "GET") {
       await requireIntakeAdmin(request, env);
       const key = new URL(request.url).searchParams.get("key");
-      if (!key || key.length > 1000) throw new ApiError("Arquivo não encontrado.", 404);
+      if (!key || key.length > 1000)
+        throw new ApiError("Arquivo não encontrado.", 404);
       const object = await bucket.get(key);
       if (!object) throw new ApiError("Arquivo não encontrado.", 404);
       return new Response(object.body, {
         status: 200,
         headers: {
-          "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
+          "content-type":
+            object.httpMetadata?.contentType ?? "application/octet-stream",
           "cache-control": "private, max-age=300",
           "content-length": String(object.size),
         },
@@ -1154,20 +1342,34 @@ export async function appFileRequest(
         file = fileValue;
       } else {
         const body = await readJson(request);
-        if (!isRecord(body) || typeof body.key !== "string" || typeof body.base64 !== "string") {
-          throw new ApiError("Envie key e base64 no corpo da solicitação.", 400);
+        if (
+          !isRecord(body) ||
+          typeof body.key !== "string" ||
+          typeof body.base64 !== "string"
+        ) {
+          throw new ApiError(
+            "Envie key e base64 no corpo da solicitação.",
+            400,
+          );
         }
         key = body.key;
         if (
           body.base64.length > 70 * 1024 * 1024 ||
           body.base64.length % 4 !== 0 ||
-          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(body.base64)
+          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+            body.base64,
+          )
         ) {
-          throw new ApiError("O arquivo codificado é inválido ou excede o limite.", 400);
+          throw new ApiError(
+            "O arquivo codificado é inválido ou excede o limite.",
+            400,
+          );
         }
         let decoded: Uint8Array;
         try {
-          decoded = Uint8Array.from(atob(body.base64), (character) => character.charCodeAt(0));
+          decoded = Uint8Array.from(atob(body.base64), (character) =>
+            character.charCodeAt(0),
+          );
         } catch {
           throw new ApiError("O arquivo codificado é inválido.", 400);
         }
@@ -1175,14 +1377,17 @@ export async function appFileRequest(
         new Uint8Array(bytes).set(decoded);
         file = new Blob([bytes], {
           type:
-            typeof body.contentType === "string" ? body.contentType : "application/octet-stream",
+            typeof body.contentType === "string"
+              ? body.contentType
+              : "application/octet-stream",
         });
       }
 
       if (!key.trim() || key.length > 1000 || key.includes("..")) {
         throw new ApiError("Nome do arquivo inválido.", 400);
       }
-      const maxFileSize = bucketName === "artist-files" ? 20 * 1024 * 1024 : 50 * 1024 * 1024;
+      const maxFileSize =
+        bucketName === "artist-files" ? 20 * 1024 * 1024 : 50 * 1024 * 1024;
       if (file.size > maxFileSize) {
         throw new ApiError(
           `O arquivo excede o limite de ${bucketName === "artist-files" ? "20" : "50"} MB.`,
@@ -1198,8 +1403,10 @@ export async function appFileRequest(
 
     if (request.method === "DELETE") {
       const key = new URL(request.url).searchParams.get("key");
-      if (!key || key.length > 1000) throw new ApiError("Arquivo não encontrado.", 404);
-      if (!bucket.delete) throw new ApiError("Este bucket não permite exclusão.", 503);
+      if (!key || key.length > 1000)
+        throw new ApiError("Arquivo não encontrado.", 404);
+      if (!bucket.delete)
+        throw new ApiError("Este bucket não permite exclusão.", 503);
       await bucket.delete(key);
       return json({ deleted: true, key });
     }
@@ -1214,7 +1421,8 @@ export async function appDashboardRequest(
 ): Promise<Response> {
   return handleApi(async () => {
     await requireIntakeAdmin(request, env);
-    if (request.method !== "GET") throw new ApiError("Método não permitido.", 405);
+    if (request.method !== "GET")
+      throw new ApiError("Método não permitido.", 405);
     const queries = [
       ["djs", "SELECT COUNT(*) AS count FROM djs"],
       ["intakes", "SELECT COUNT(*) AS count FROM cadastros_artistas"],
@@ -1222,13 +1430,22 @@ export async function appDashboardRequest(
       ["agenda", "SELECT COUNT(*) AS count FROM itens_agenda"],
       ["producers", "SELECT COUNT(*) AS count FROM produtores"],
       ["projects", "SELECT COUNT(*) AS count FROM projetos_usuarios"],
-      ["requests", "SELECT COUNT(*) AS count FROM solicitacoes_servico_artistico"],
-      ["proposals", "SELECT COUNT(*) AS count FROM propostas_servico_artistico"],
+      [
+        "requests",
+        "SELECT COUNT(*) AS count FROM solicitacoes_servico_artistico",
+      ],
+      [
+        "proposals",
+        "SELECT COUNT(*) AS count FROM propostas_servico_artistico",
+      ],
     ] as const;
     const result: Record<string, number> = {};
     for (const [name, sql] of queries) {
       const row = await env.DB.prepare(sql).first<{ count: number }>();
-      if (!row) throw new Error(`Não foi possível carregar a contagem de ${name} no D1.`);
+      if (!row)
+        throw new Error(
+          `Não foi possível carregar a contagem de ${name} no D1.`,
+        );
       result[name] = Number(row.count);
     }
     return json(result);
@@ -1240,7 +1457,8 @@ export async function appPublicPresskitRequest(
   env: ArtistWorkerEnv,
 ): Promise<Response> {
   return handleApi(async () => {
-    if (request.method !== "GET") throw new ApiError("Método não permitido.", 405);
+    if (request.method !== "GET")
+      throw new ApiError("Método não permitido.", 405);
     const token = new URL(request.url).searchParams.get("token");
     if (!token || !/^[a-f0-9]{32,64}$/i.test(token)) {
       throw new ApiError("Presskit não encontrado.", 404);
@@ -1252,7 +1470,10 @@ export async function appPublicPresskitRequest(
     )
       .bind(token)
       .first<{ dj_id: string; hash_senha: string }>();
-    if (!link || (link.hash_senha && (await hashSha256(token)) !== link.hash_senha)) {
+    if (
+      !link ||
+      (link.hash_senha && (await hashSha256(token)) !== link.hash_senha)
+    ) {
       throw new ApiError("Presskit não encontrado ou expirado.", 404);
     }
 
@@ -1274,7 +1495,8 @@ export async function appPublicPresskitRequest(
     )
       .bind(link.dj_id)
       .all<Record<string, unknown>>();
-    if (!media.success) throw new Error("Não foi possível carregar o presskit.");
+    if (!media.success)
+      throw new Error("Não foi possível carregar o presskit.");
     const accessUpdate = await env.DB.prepare(
       `UPDATE links_midias_compartilhadas
           SET quantidade_acessos = COALESCE(quantidade_acessos, 0) + 1,
@@ -1284,7 +1506,8 @@ export async function appPublicPresskitRequest(
     )
       .bind(new Date().toISOString(), new Date().toISOString(), token)
       .run();
-    if (!accessUpdate.success) throw new Error("Não foi possível registrar o acesso ao presskit.");
+    if (!accessUpdate.success)
+      throw new Error("Não foi possível registrar o acesso ao presskit.");
     return json({
       dj: dbRow(resources.djs, dj),
       media: media.results.map((row) => dbRow(resources["dj-media"], row)),

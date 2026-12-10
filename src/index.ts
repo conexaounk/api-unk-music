@@ -21,6 +21,10 @@ import {
 } from "./features/artists/server/proposals";
 import { activateArtistContract } from "./features/artists/server/contracts";
 import {
+  getArtistPortal,
+  getArtistPortalFile,
+} from "./features/artists/server/portal";
+import {
   deleteProducer,
   getDj,
   getMyProfile,
@@ -51,7 +55,11 @@ function allowedOrigins(env: ArtistWorkerEnv): Set<string> {
   );
 }
 
-function withCors(response: Response, request: Request, env: ArtistWorkerEnv): Response {
+function withCors(
+  response: Response,
+  request: Request,
+  env: ArtistWorkerEnv,
+): Response {
   const origin = request.headers.get("origin");
   const headers = new Headers(response.headers);
   const origins = allowedOrigins(env);
@@ -59,7 +67,10 @@ function withCors(response: Response, request: Request, env: ArtistWorkerEnv): R
   if (origin && (allowAnyOrigin || origins.has(origin))) {
     headers.set("access-control-allow-origin", allowAnyOrigin ? "*" : origin);
     headers.set("access-control-allow-headers", "authorization, content-type");
-    headers.set("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    headers.set(
+      "access-control-allow-methods",
+      "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    );
     headers.set("access-control-max-age", "86400");
     if (!allowAnyOrigin) headers.append("vary", "Origin");
   }
@@ -81,11 +92,17 @@ function notFound(): Response {
 function methodNotAllowed(): Response {
   return new Response(JSON.stringify({ error: "Método não permitido." }), {
     status: 405,
-    headers: { ...jsonHeaders, allow: "GET, POST, PUT, PATCH, DELETE, OPTIONS" },
+    headers: {
+      ...jsonHeaders,
+      allow: "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    },
   });
 }
 
-async function route(request: Request, env: ArtistWorkerEnv): Promise<Response> {
+async function route(
+  request: Request,
+  env: ArtistWorkerEnv,
+): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const method = request.method.toUpperCase();
@@ -93,14 +110,21 @@ async function route(request: Request, env: ArtistWorkerEnv): Promise<Response> 
   if (path === "/health" && method === "GET") {
     return Response.json({ ok: true, service: "api-unk-music" });
   }
-  if (path === "/api/perfis" && method === "GET") return getProfiles(request, env);
-  if (path === "/api/perfis/me" && method === "GET") return getMyProfile(request, env);
-  if (path === "/api/permissoes/me" && method === "GET") return getPermissions(request, env);
+  if (path === "/api/perfis" && method === "GET")
+    return getProfiles(request, env);
+  if (path === "/api/perfis/me" && method === "GET")
+    return getMyProfile(request, env);
+  if (path === "/api/permissoes/me" && method === "GET")
+    return getPermissions(request, env);
   if (path === "/api/djs" && method === "GET") return listDjs(request, env);
-  if (path === "/api/produtores" && method === "GET") return listProducers(request, env);
-  if (path === "/api/produtores" && method === "POST") return saveProducer(request, env);
-  if (path === "/api/artist-intakes" && method === "GET") return getArtistIntakes(request, env);
-  if (path === "/api/artist-intakes" && method === "POST") return createArtistIntake(request, env);
+  if (path === "/api/produtores" && method === "GET")
+    return listProducers(request, env);
+  if (path === "/api/produtores" && method === "POST")
+    return saveProducer(request, env);
+  if (path === "/api/artist-intakes" && method === "GET")
+    return getArtistIntakes(request, env);
+  if (path === "/api/artist-intakes" && method === "POST")
+    return createArtistIntake(request, env);
   if (path === "/api/artist-intakes/managed" && method === "POST")
     return saveManagedArtistIntake(request, env);
   if (path === "/api/artist-intakes/public" && method === "POST")
@@ -109,9 +133,17 @@ async function route(request: Request, env: ArtistWorkerEnv): Promise<Response> 
     return getArtistIntakeLogo(request, env);
   if (path === "/api/artist-intakes/logo" && method === "POST")
     return uploadArtistIntakeLogo(request, env);
+  if (path === "/api/artist-portal" && method === "GET")
+    return getArtistPortal(request, env);
+  const artistPortalFile = path.match(/^\/api\/artist-portal\/files\/([^/]+)$/);
+  if (artistPortalFile && method === "GET")
+    return getArtistPortalFile(request, env, artistPortalFile[1]!);
   if (path === "/api/artist-proposals/draft" && method === "POST")
     return saveArtistProposalDraft(request, env);
-  if (path === "/api/artist-proposals/public" && ["GET", "POST"].includes(method))
+  if (
+    path === "/api/artist-proposals/public" &&
+    ["GET", "POST"].includes(method)
+  )
     return publicArtistProposal(request, env);
   if (path === "/api/artist-proposals/respond" && method === "POST")
     return publicArtistProposal(request, env);
@@ -130,28 +162,38 @@ async function route(request: Request, env: ArtistWorkerEnv): Promise<Response> 
     return appResourceRequest(request, env, appResource[1]!, appResource[2]);
 
   const intakeAnswers = path.match(/^\/api\/artist-intakes\/([^/]+)\/answers$/);
-  if (intakeAnswers && method === "GET") return getArtistAnswers(request, env, intakeAnswers[1]!);
+  if (intakeAnswers && method === "GET")
+    return getArtistAnswers(request, env, intakeAnswers[1]!);
   const intakeRequest = path.match(/^\/api\/artist-intakes\/([^/]+)\/request$/);
   if (intakeRequest && method === "POST")
     return createArtistServiceRequest(request, env, intakeRequest[1]!);
-  const intakeUnpublish = path.match(/^\/api\/artist-intakes\/([^/]+)\/dossier\/unpublish$/);
+  const intakeUnpublish = path.match(
+    /^\/api\/artist-intakes\/([^/]+)\/dossier\/unpublish$/,
+  );
   if (intakeUnpublish && method === "POST")
     return unpublishArtistDossier(request, env, intakeUnpublish[1]!);
   const intakeDossier = path.match(/^\/api\/artist-intakes\/([^/]+)\/dossier$/);
-  if (intakeDossier && method === "GET") return getArtistDossier(request, env, intakeDossier[1]!);
-  if (intakeDossier && method === "PUT") return saveArtistDossier(request, env, intakeDossier[1]!);
+  if (intakeDossier && method === "GET")
+    return getArtistDossier(request, env, intakeDossier[1]!);
+  if (intakeDossier && method === "PUT")
+    return saveArtistDossier(request, env, intakeDossier[1]!);
   const proposalSend = path.match(/^\/api\/artist-proposals\/([^/]+)\/send$/);
-  if (proposalSend && method === "POST") return sendArtistProposal(request, env, proposalSend[1]!);
+  if (proposalSend && method === "POST")
+    return sendArtistProposal(request, env, proposalSend[1]!);
 
   const profile = path.match(/^\/api\/perfis\/([^/]+)$/);
   if (profile && method === "GET") return getProfile(request, env, profile[1]!);
-  if (profile && method === "PUT") return updateProfile(request, env, profile[1]!);
+  if (profile && method === "PUT")
+    return updateProfile(request, env, profile[1]!);
   const dj = path.match(/^\/api\/djs\/([^/]+)$/);
   if (dj && method === "GET") return getDj(request, env, dj[1]!);
   const producer = path.match(/^\/api\/produtores\/([^/]+)$/);
-  if (producer && method === "GET") return getProducer(request, env, producer[1]!);
-  if (producer && method === "PUT") return saveProducer(request, env, producer[1]!);
-  if (producer && method === "DELETE") return deleteProducer(request, env, producer[1]!);
+  if (producer && method === "GET")
+    return getProducer(request, env, producer[1]!);
+  if (producer && method === "PUT")
+    return saveProducer(request, env, producer[1]!);
+  if (producer && method === "DELETE")
+    return deleteProducer(request, env, producer[1]!);
 
   return path.startsWith("/api/")
     ? method === "OPTIONS"

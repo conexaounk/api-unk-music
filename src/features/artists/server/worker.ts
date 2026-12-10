@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { managedIntakeSchema } from "../lib/managedIntake";
 import { journeyStage } from "../lib/journey";
+import { modulesFrom } from "../lib/artist-program";
 import { questions, questionValid, type Answers } from "../lib/model";
 import type { ArtistWorkerEnv, D1Database } from "./types";
 
@@ -26,19 +27,32 @@ type IntakeRow = {
   area_liberada_em: string | null;
 };
 
-export function json(data: unknown, status = 200, headers?: HeadersInit): Response {
+export function json(
+  data: unknown,
+  status = 200,
+  headers?: HeadersInit,
+): Response {
   const responseHeaders = new Headers(headers);
   responseHeaders.set("content-type", "application/json; charset=utf-8");
-  return new Response(JSON.stringify(data), { status, headers: responseHeaders });
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: responseHeaders,
+  });
 }
 
-export async function handleApi(action: () => Promise<Response>): Promise<Response> {
+export async function handleApi(
+  action: () => Promise<Response>,
+): Promise<Response> {
   try {
     return await action();
   } catch (error) {
-    if (error instanceof ApiError) return json({ error: error.message }, error.status);
+    if (error instanceof ApiError)
+      return json({ error: error.message }, error.status);
     console.error("[artist-worker]", error);
-    return json({ error: "O serviço não conseguiu concluir a solicitação." }, 500);
+    return json(
+      { error: "O serviço não conseguiu concluir a solicitação." },
+      500,
+    );
   }
 }
 
@@ -69,20 +83,32 @@ export function jsonObject(value: string | null): Record<string, unknown> {
 }
 
 async function sha256(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(value),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
 function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
 }
 
-export async function requireUserId(request: Request, env: ArtistWorkerEnv): Promise<string> {
+export async function requireUserId(
+  request: Request,
+  env: ArtistWorkerEnv,
+): Promise<string> {
   const authorization = request.headers.get("authorization");
-  if (!authorization?.startsWith("Bearer ")) throw new ApiError("Sessão não autorizada.", 401);
+  if (!authorization?.startsWith("Bearer "))
+    throw new ApiError("Sessão não autorizada.", 401);
   const token = authorization.slice("Bearer ".length).trim();
-  if (!token || token.split(".").length !== 3) throw new ApiError("Sessão não autorizada.", 401);
+  if (!token || token.split(".").length !== 3)
+    throw new ApiError("Sessão não autorizada.", 401);
 
   const supabaseUrl = env.SUPABASE_URL;
   const publishableKey = env.SUPABASE_PUBLISHABLE_KEY;
@@ -94,11 +120,15 @@ export async function requireUserId(request: Request, env: ArtistWorkerEnv): Pro
   });
   const { data, error } = await supabase.auth.getClaims(token);
   const userId = data?.claims?.sub;
-  if (error || typeof userId !== "string") throw new ApiError("Sessão expirada ou inválida.", 401);
+  if (error || typeof userId !== "string")
+    throw new ApiError("Sessão expirada ou inválida.", 401);
   return userId;
 }
 
-export async function requireIntakeAdmin(request: Request, env: ArtistWorkerEnv): Promise<string> {
+export async function requireIntakeAdmin(
+  request: Request,
+  env: ArtistWorkerEnv,
+): Promise<string> {
   const userId = await requireUserId(request, env);
   const admin = await env.DB.prepare(
     `SELECT 1 AS permitted
@@ -112,7 +142,11 @@ export async function requireIntakeAdmin(request: Request, env: ArtistWorkerEnv)
   )
     .bind(userId, userId)
     .first<{ permitted: number }>();
-  if (!admin) throw new ApiError("Apenas gestores autorizados podem acessar este recurso.", 403);
+  if (!admin)
+    throw new ApiError(
+      "Apenas gestores autorizados podem acessar este recurso.",
+      403,
+    );
   return userId;
 }
 
@@ -121,7 +155,8 @@ async function requirePublicIntake(
   token: string,
   writable: boolean,
 ): Promise<IntakeRow> {
-  if (!/^[a-f0-9]{64}$/.test(token)) throw new ApiError("Convite inválido ou indisponível.", 404);
+  if (!/^[a-f0-9]{64}$/.test(token))
+    throw new ApiError("Convite inválido ou indisponível.", 404);
   const statusFilter = writable
     ? "AND situacao IN ('draft', 'in_progress')"
     : "AND situacao <> 'revoked'";
@@ -145,17 +180,28 @@ async function requirePublicIntake(
 }
 
 function createAnswersSchema() {
-  return z.record(z.union([z.string().max(4000), z.array(z.string().max(4000)).max(10)]));
+  return z.record(
+    z.union([z.string().max(4000), z.array(z.string().max(4000)).max(10)]),
+  );
 }
 
 function validateAnswers(answers: Answers, finish: boolean): void {
   if (new TextEncoder().encode(JSON.stringify(answers)).length > 70000) {
-    throw new ApiError("As respostas ultrapassam o limite do questionário.", 400);
+    throw new ApiError(
+      "As respostas ultrapassam o limite do questionário.",
+      400,
+    );
   }
 
   for (const [key, answer] of Object.entries(answers)) {
-    const question = questions.find((item) => item.id === key && item.type !== "logo");
-    if (!question) throw new ApiError("O questionário contém um campo não reconhecido.", 400);
+    const question = questions.find(
+      (item) => item.id === key && item.type !== "logo",
+    );
+    if (!question)
+      throw new ApiError(
+        "O questionário contém um campo não reconhecido.",
+        400,
+      );
     if (question.type === "multi" && !Array.isArray(answer)) {
       throw new ApiError("Seleção inválida.", 400);
     }
@@ -188,7 +234,9 @@ async function createIntake(
   const id = crypto.randomUUID();
   const now = new Date();
   const createdAt = now.toISOString();
-  const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const expiresAt = new Date(
+    now.getTime() + 30 * 24 * 60 * 60 * 1000,
+  ).toISOString();
   const result = await env.DB.prepare(
     `INSERT INTO cadastros_artistas (
        id, nome_artista, genero, criado_por, hash_token, versao_questionario,
@@ -206,7 +254,8 @@ async function createIntake(
       expiresAt,
     )
     .run();
-  if (!result.success) throw new Error("Não foi possível criar o cadastro no D1.");
+  if (!result.success)
+    throw new Error("Não foi possível criar o cadastro no D1.");
   return { id, token };
 }
 
@@ -217,7 +266,10 @@ function createRequestSchema() {
   });
 }
 
-export async function getArtistIntakes(request: Request, env: ArtistWorkerEnv): Promise<Response> {
+export async function getArtistIntakes(
+  request: Request,
+  env: ArtistWorkerEnv,
+): Promise<Response> {
   return handleApi(async () => {
     await requireIntakeAdmin(request, env);
     const intakeResult = await env.DB.prepare(
@@ -226,14 +278,17 @@ export async function getArtistIntakes(request: Request, env: ArtistWorkerEnv): 
          FROM cadastros_artistas
         ORDER BY criado_em DESC`,
     ).all<IntakeRow>();
-    if (!intakeResult.success) throw new Error("Não foi possível consultar os cadastros no D1.");
+    if (!intakeResult.success)
+      throw new Error("Não foi possível consultar os cadastros no D1.");
     const intakes = intakeResult.results;
     if (!intakes.length) return json([]);
 
     const intakeIds = intakes.map((row) => row.id);
     const userIds = [
       ...new Set(
-        intakes.flatMap((row) => (row.usuario_artista_id ? [row.usuario_artista_id] : [])),
+        intakes.flatMap((row) =>
+          row.usuario_artista_id ? [row.usuario_artista_id] : [],
+        ),
       ),
     ];
     const placeholders = (values: string[]) => values.map(() => "?").join(", ");
@@ -266,18 +321,25 @@ export async function getArtistIntakes(request: Request, env: ArtistWorkerEnv): 
           criado_em: string;
         }>(),
       userIds.length
-        ? env.DB.prepare(`SELECT id, url_avatar FROM perfis WHERE id IN (${placeholders(userIds)})`)
+        ? env.DB.prepare(
+            `SELECT id, url_avatar FROM perfis WHERE id IN (${placeholders(userIds)})`,
+          )
             .bind(...userIds)
             .all<{ id: string; url_avatar: string | null }>()
         : Promise.resolve({ results: [], success: true }),
     ]);
     if (!requests.success || !contracts.success || !profiles.success) {
-      throw new Error("Não foi possível carregar todos os dados dos artistas no D1.");
+      throw new Error(
+        "Não foi possível carregar todos os dados dos artistas no D1.",
+      );
     }
 
     const requestByIntake = new Map<string, string>();
     for (const row of requests.results) {
-      if (row.cadastro_origem_id && !requestByIntake.has(row.cadastro_origem_id)) {
+      if (
+        row.cadastro_origem_id &&
+        !requestByIntake.has(row.cadastro_origem_id)
+      ) {
         requestByIntake.set(row.cadastro_origem_id, row.id);
       }
     }
@@ -301,15 +363,22 @@ export async function getArtistIntakes(request: Request, env: ArtistWorkerEnv): 
             aceito_em: string | null;
           }>()
       : { results: [], success: true };
-    if (!proposals.success) throw new Error("Não foi possível carregar as propostas do D1.");
+    if (!proposals.success)
+      throw new Error("Não foi possível carregar as propostas do D1.");
 
-    const proposalByRequest = new Map<string, (typeof proposals.results)[number]>();
+    const proposalByRequest = new Map<
+      string,
+      (typeof proposals.results)[number]
+    >();
     for (const proposal of proposals.results) {
       if (!proposalByRequest.has(proposal.solicitacao_id)) {
         proposalByRequest.set(proposal.solicitacao_id, proposal);
       }
     }
-    const contractByIntake = new Map<string, (typeof contracts.results)[number]>();
+    const contractByIntake = new Map<
+      string,
+      (typeof contracts.results)[number]
+    >();
     for (const contract of contracts.results) {
       if (!contractByIntake.has(contract.cadastro_artista_id)) {
         contractByIntake.set(contract.cadastro_artista_id, contract);
@@ -322,7 +391,9 @@ export async function getArtistIntakes(request: Request, env: ArtistWorkerEnv): 
     return json(
       intakes.map((intake) => {
         const requestId = requestByIntake.get(intake.id) ?? null;
-        const proposal = requestId ? (proposalByRequest.get(requestId) ?? null) : null;
+        const proposal = requestId
+          ? (proposalByRequest.get(requestId) ?? null)
+          : null;
         const contract = contractByIntake.get(intake.id) ?? null;
         return {
           id: intake.id,
@@ -356,7 +427,7 @@ export async function getArtistIntakes(request: Request, env: ArtistWorkerEnv): 
                 intake_id: contract.cadastro_artista_id,
                 status: contract.situacao ?? "",
                 kind: contract.tipo,
-                modules: parseJson(contract.modulos) ?? [],
+                modules: modulesFrom(parseJson(contract.modulos)),
                 starts_on: contract.inicia_em,
                 ends_on: contract.termina_em,
                 paid_amount: contract.valor_pago,
@@ -382,8 +453,17 @@ export async function createArtistIntake(
   return handleApi(async () => {
     const userId = await requireIntakeAdmin(request, env);
     const parsed = createRequestSchema().safeParse(await readJson(request));
-    if (!parsed.success) throw new ApiError("Informe nome artístico e vertente válidos.", 400);
-    return json(await createIntake(env, userId, parsed.data.artistName, parsed.data.genre), 201);
+    if (!parsed.success)
+      throw new ApiError("Informe nome artístico e vertente válidos.", 400);
+    return json(
+      await createIntake(
+        env,
+        userId,
+        parsed.data.artistName,
+        parsed.data.genre,
+      ),
+      201,
+    );
   });
 }
 
@@ -406,7 +486,8 @@ export async function publicArtistIntake(
 ): Promise<Response> {
   return handleApi(async () => {
     const parsed = publicRequestSchema.safeParse(await readJson(request));
-    if (!parsed.success) throw new ApiError("Dados do questionário inválidos.", 400);
+    if (!parsed.success)
+      throw new ApiError("Dados do questionário inválidos.", 400);
 
     if (parsed.data.action === "get") {
       const intake = await requirePublicIntake(env, parsed.data.token, false);
@@ -437,7 +518,8 @@ export async function publicArtistIntake(
     }
 
     const input = parsed.data;
-    if (!input.consent) throw new ApiError("Confirme o uso dos dados para continuar.", 400);
+    if (!input.consent)
+      throw new ApiError("Confirme o uso dos dados para continuar.", 400);
     validateAnswers(input.answers, input.finish);
     const intake = await requirePublicIntake(env, input.token, true);
     if (input.logoPath !== null) {
@@ -469,7 +551,8 @@ export async function publicArtistIntake(
         await sha256(input.token),
       )
       .run();
-    if (!result.success) throw new Error("Não foi possível salvar as respostas no D1.");
+    if (!result.success)
+      throw new Error("Não foi possível salvar as respostas no D1.");
     if (result.meta?.changes === 0) {
       throw new ApiError("Convite indisponível para respostas.", 409);
     }
@@ -493,7 +576,10 @@ export async function uploadArtistIntakeLogo(
       file.size < 1 ||
       file.size > 5 * 1024 * 1024
     ) {
-      throw new ApiError("Escolha uma imagem PNG, JPG ou WEBP de até 5 MB.", 400);
+      throw new ApiError(
+        "Escolha uma imagem PNG, JPG ou WEBP de até 5 MB.",
+        400,
+      );
     }
     if (!file.name.trim() || file.name.length > 250) {
       throw new ApiError("Nome de arquivo inválido.", 400);
@@ -520,19 +606,31 @@ export async function saveManagedArtistIntake(
     const data = parsed.data;
     let intakeId = data.intakeId;
     if (!intakeId) {
-      const created = await createIntake(env, userId, data.artistName, data.genre);
+      const created = await createIntake(
+        env,
+        userId,
+        data.artistName,
+        data.genre,
+      );
       intakeId = created.id;
     }
     const previous = await env.DB.prepare(
       "SELECT situacao, respostas, enviado_em FROM cadastros_artistas WHERE id = ?",
     )
       .bind(intakeId)
-      .first<{ situacao: string | null; respostas: string | null; enviado_em: string | null }>();
+      .first<{
+        situacao: string | null;
+        respostas: string | null;
+        enviado_em: string | null;
+      }>();
     if (!previous || previous.situacao === "revoked") {
       throw new ApiError("Cadastro indisponível para edição.", 404);
     }
     const answers = { ...jsonObject(previous.respostas), ...data.answers };
-    const status = data.finish || previous.situacao === "completed" ? "completed" : "in_progress";
+    const status =
+      data.finish || previous.situacao === "completed"
+        ? "completed"
+        : "in_progress";
     const submittedAt = data.finish
       ? (previous.enviado_em ?? new Date().toISOString())
       : previous.enviado_em;
@@ -552,7 +650,8 @@ export async function saveManagedArtistIntake(
         intakeId,
       )
       .run();
-    if (!result.success) throw new Error("Não foi possível salvar o cadastro no D1.");
+    if (!result.success)
+      throw new Error("Não foi possível salvar o cadastro no D1.");
 
     const serviceRequest = await env.DB.prepare(
       `SELECT id, dados_projeto, objetivos
@@ -562,9 +661,17 @@ export async function saveManagedArtistIntake(
         LIMIT 1`,
     )
       .bind(intakeId)
-      .first<{ id: string; dados_projeto: string | null; objetivos: string | null }>();
+      .first<{
+        id: string;
+        dados_projeto: string | null;
+        objetivos: string | null;
+      }>();
     if (serviceRequest) {
-      const project = { ...jsonObject(serviceRequest.dados_projeto), genre: data.genre, answers };
+      const project = {
+        ...jsonObject(serviceRequest.dados_projeto),
+        genre: data.genre,
+        answers,
+      };
       const objectives = {
         ...jsonObject(serviceRequest.objetivos),
         goals: data.answers.goals ?? "",
@@ -581,14 +688,18 @@ export async function saveManagedArtistIntake(
           JSON.stringify(project),
           JSON.stringify(objectives),
           JSON.stringify(
-            Array.isArray(data.answers.wanted_services) ? data.answers.wanted_services : [],
+            Array.isArray(data.answers.wanted_services)
+              ? data.answers.wanted_services
+              : [],
           ),
           now,
           serviceRequest.id,
         )
         .run();
       if (!updateRequest.success) {
-        throw new Error("Respostas salvas, mas os dados da solicitação não foram sincronizados.");
+        throw new Error(
+          "Respostas salvas, mas os dados da solicitação não foram sincronizados.",
+        );
       }
     }
     return json({ intakeId });
@@ -603,10 +714,16 @@ export async function getArtistAnswers(
   return handleApi(async () => {
     await requireIntakeAdmin(request, env);
     const intake = await env.DB.prepare(
-      "SELECT respostas, caminho_logo, nome_logo FROM cadastros_artistas WHERE id = ?",
+      "SELECT nome_artista, genero, respostas, caminho_logo, nome_logo FROM cadastros_artistas WHERE id = ?",
     )
       .bind(intakeId)
-      .first<{ respostas: string | null; caminho_logo: string | null; nome_logo: string | null }>();
+      .first<{
+        nome_artista: string;
+        genero: string;
+        respostas: string | null;
+        caminho_logo: string | null;
+        nome_logo: string | null;
+      }>();
     if (!intake) throw new ApiError("Artista não encontrado.", 404);
 
     const row = await env.DB.prepare(
@@ -636,7 +753,8 @@ export async function getArtistAnswers(
       Object.entries(answersRecord).filter(
         ([, value]) =>
           typeof value === "string" ||
-          (Array.isArray(value) && value.every((item) => typeof item === "string")),
+          (Array.isArray(value) &&
+            value.every((item) => typeof item === "string")),
       ),
     ) as Answers;
     const attachmentsValue = row ? parseJson(row.anexos) : null;
@@ -651,6 +769,8 @@ export async function getArtistAnswers(
         })
       : [];
     return json({
+      artistName: intake.nome_artista,
+      genre: intake.genero,
       answers,
       logoPath: intake.caminho_logo,
       logoName: intake.nome_logo,
@@ -660,7 +780,10 @@ export async function getArtistAnswers(
             project: jsonObject(row.dados_projeto),
             identity: jsonObject(row.dados_identidade),
             links: Object.fromEntries(
-              Object.entries(jsonObject(row.links)).map(([key, value]) => [key, String(value)]),
+              Object.entries(jsonObject(row.links)).map(([key, value]) => [
+                key,
+                String(value),
+              ]),
             ),
             needs: parseJson(row.necessidades) ?? [],
             objectives: jsonObject(row.objetivos),
@@ -693,7 +816,8 @@ export async function getArtistIntakeLogo(
     if (!object) throw new ApiError("Arquivo não encontrado.", 404);
     return new Response(object.body, {
       headers: {
-        "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
+        "content-type":
+          object.httpMetadata?.contentType ?? "application/octet-stream",
         "cache-control": "private, max-age=300",
         "x-content-type-options": "nosniff",
       },

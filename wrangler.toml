@@ -22,7 +22,7 @@ persist = true
 enabled = true
 
 [vars]
-CORS_ORIGINS = "*"
+CORS_ORIGINS = "https://sejaunk.app"
 
 [[d1_databases]]
 binding = "DB"

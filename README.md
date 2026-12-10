@@ -20,6 +20,8 @@ Este repositório separa do `unkportal` a API que já estava implementada em `fu
 - `GET /api/artist-proposals/public?token=...`
 - `POST /api/artist-proposals/respond`
 - `POST /api/artist-contracts/activate`
+- `GET /api/artist-portal`
+- `GET /api/artist-portal/files/:fileId`
 - `GET /api/perfis`
 - `GET /api/perfis/me`
 - `GET|PUT /api/perfis/:perfilId`
@@ -47,7 +49,9 @@ e sua expiração. Uploads são limitados a 20 MB para `artist-files` e 50 MB pa
 `dj-presskit`.
 
 A migration `0006_artist_workspace.sql` adiciona as tabelas D1 de tarefas e
-marcos do espaço do artista.
+marcos do espaço do artista. A migration `0007_artist_portal.sql` adiciona a
+visibilidade explícita das publicações no portal e vincula itens de agenda ao
+cadastro de artista, evitando cruzamento entre workspaces.
 
 ## Workspace administrativo
 
@@ -63,6 +67,13 @@ do cadastro vinculado.
 Comentários recebem `intake_id` na query string; a criação também recebe
 `file_id` no corpo.
 
+O portal autenticado do artista usa `GET /api/artist-portal` e
+`GET /api/artist-portal/files/:fileId`. O Worker identifica o artista pelo
+Bearer token Supabase e exige contrato vigente; cada seção é filtrada pelos
+módulos ativos do contrato. Publicações só aparecem quando `portal_visible` é
+verdadeiro, e os downloads exigem módulo Creative Studio ativo, aprovação do
+arquivo, cadastro correspondente e objeto dentro do prefixo R2 daquele artista.
+
 Arquivos do Creative Studio são enviados primeiro para
 `/api/app/files/artist-files`, com chave no formato
 `artist/{intakeId}/studio/{pasta}/{uuid}-{nome}`, e depois registrados em
@@ -72,9 +83,10 @@ Tamanho, tipo e versão do arquivo são preenchidos pelo Worker. Atualizações 
 exclusões de recursos vinculados a um artista exigem a versão observada em
 `updated_at`; uma versão obsoleta retorna HTTP 409.
 
-Esses endpoints são administrativos. A leitura autenticada pelo próprio
-artista e a regra de quais posts estão visíveis no portal ainda precisam ser
-implementadas antes de abrir o workspace para artistas.
+O portal não expõe os endpoints administrativos: a leitura do artista usa as
+rotas autenticadas acima, que retornam somente o conteúdo publicado e os
+materiais aprovados. A agenda administrativa usa `intake_id` e mantém o vínculo
+com o cadastro para isolamento por artista.
 
 As áreas operacionais estão disponíveis pelo CRUD `/api/app/:resource`:
 `agenda-items`/`agenda` e `admin-events`, `user-projects`/`projects`,
@@ -83,11 +95,11 @@ As áreas operacionais estão disponíveis pelo CRUD `/api/app/:resource`:
 contratos, mídia e configurações continuam restritos a administradores.
 
 Login, sessão e logout continuam no Supabase. O Worker valida o Bearer token do
-Supabase, mas os recursos que já foram extraídos são lidos e gravados no D1,
-com arquivos nos buckets R2. O frontend aponta para `https://api.sejaunk.app`
-quando `VITE_UNK_API_URL` não é informado; nesta etapa, a UI ativa o Worker
-explicitamente para Projetos com `VITE_UNK_WORKER_RESOURCES=projects` e mantém
-as demais áreas previstas no contrato em Supabase.
+Supabase. Cadastro de artistas, contratos, dossiês, publicações do workspace,
+agenda do artista e arquivos do Creative Studio usam o Worker/D1/R2. A capa do
+dossiê ainda usa o bucket Supabase `unk-artist-brand-covers`; as demais áreas
+operacionais não migradas continuam no Supabase. O frontend aponta para
+`https://api.sejaunk.app` quando `VITE_UNK_API_URL` não é informado.
 
 ## Dependências de produção
 
@@ -133,6 +145,7 @@ secrets do Worker e não devem ser incluídos neste arquivo.
 
 ## Limites desta etapa
 
-O Worker não substitui o Supabase Auth. Fluxos de IA e as áreas explicitamente
-mantidas no Supabase pelo contrato do portal continuam fora da extração para
-evitar duplicar RPCs, políticas e Storage durante a migração incremental.
+O Worker não substitui o Supabase Auth. A geração de conteúdo usa o gateway
+Lovable em funções server-side do frontend, sem expor chaves ao navegador; as
+áreas operacionais ainda não migradas e a capa do dossiê permanecem no
+Supabase durante esta migração incremental.

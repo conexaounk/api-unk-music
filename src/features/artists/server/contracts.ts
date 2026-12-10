@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { ApiError, handleApi, isRecord, json, readJson, requireIntakeAdmin } from "./worker";
+import {
+  ApiError,
+  handleApi,
+  isRecord,
+  json,
+  readJson,
+  requireIntakeAdmin,
+} from "./worker";
 import type { ArtistWorkerEnv } from "./types";
 
 const activationSchema = z.object({
@@ -21,7 +28,8 @@ export async function activateArtistContract(
     const input = await readJson(request);
     if (!isRecord(input)) throw new ApiError("Corpo JSON inválido.", 400);
     const parsed = activationSchema.safeParse(input);
-    if (!parsed.success) throw new ApiError("Revise os dados do pagamento e do contrato.", 400);
+    if (!parsed.success)
+      throw new ApiError("Revise os dados do pagamento e do contrato.", 400);
 
     const proposal = await env.DB.prepare(
       `SELECT p.id, p.solicitacao_id, p.titulo, p.escopo, p.valor_total, p.situacao,
@@ -43,16 +51,31 @@ export async function activateArtistContract(
       }>();
 
     if (!proposal || proposal.situacao !== "Aceita") {
-      throw new ApiError("A proposta precisa estar aceita antes da ativação.", 409);
+      throw new ApiError(
+        "A proposta precisa estar aceita antes da ativação.",
+        409,
+      );
     }
     if (proposal.usuario_artista_id !== parsed.data.artist_user_id) {
-      throw new ApiError("O usuário do contrato não corresponde à proposta.", 409);
+      throw new ApiError(
+        "O usuário do contrato não corresponde à proposta.",
+        409,
+      );
     }
     if (!proposal.cadastro_origem_id) {
-      throw new ApiError("A proposta não possui cadastro de artista vinculado.", 409);
+      throw new ApiError(
+        "A proposta não possui cadastro de artista vinculado.",
+        409,
+      );
     }
-    if (proposal.valor_total !== null && parsed.data.paid_amount > proposal.valor_total) {
-      throw new ApiError("O valor pago não pode ser maior que o total da proposta.", 400);
+    if (
+      proposal.valor_total !== null &&
+      parsed.data.paid_amount > proposal.valor_total
+    ) {
+      throw new ApiError(
+        "O valor pago não pode ser maior que o total da proposta.",
+        400,
+      );
     }
 
     const existing = await env.DB.prepare(
@@ -60,12 +83,45 @@ export async function activateArtistContract(
     )
       .bind(proposal.id)
       .first<{ id: string }>();
-    if (existing) throw new ApiError("Esta proposta já possui um contrato.", 409);
+    if (existing)
+      throw new ApiError("Esta proposta já possui um contrato.", 409);
 
     const now = new Date().toISOString();
     const projectId = crypto.randomUUID();
     const contractId = crypto.randomUUID();
     const scope = proposal.escopo ?? "{}";
+    let portalModules: string[] = [];
+    try {
+      const parsedScope: unknown = JSON.parse(scope);
+      if (
+        parsedScope &&
+        typeof parsedScope === "object" &&
+        !Array.isArray(parsedScope)
+      ) {
+        const selected = (parsedScope as Record<string, unknown>)
+          .portal_modules;
+        const allowed = new Set([
+          "branding",
+          "tasks",
+          "studio",
+          "social",
+          "evolution",
+          "agenda",
+        ]);
+        if (Array.isArray(selected)) {
+          portalModules = [
+            ...new Set(
+              selected.filter(
+                (module): module is string =>
+                  typeof module === "string" && allowed.has(module),
+              ),
+            ),
+          ];
+        }
+      }
+    } catch {
+      throw new ApiError("O escopo da proposta contém dados inválidos.", 409);
+    }
     const total = Number(proposal.valor_total ?? parsed.data.paid_amount);
 
     const results = await env.DB.batch([
@@ -98,7 +154,7 @@ export async function activateArtistContract(
         proposal.id,
         projectId,
         proposal.cadastro_origem_id,
-        scope,
+        JSON.stringify(portalModules),
         parsed.data.paid_amount,
         total,
         parsed.data.paid_at,
@@ -119,12 +175,15 @@ export async function activateArtistContract(
       throw new Error("Não foi possível ativar o contrato no D1.");
     }
 
-    return json({
-      id: contractId,
-      project_id: projectId,
-      intake_id: proposal.cadastro_origem_id,
-      status: "active",
-      started_at: parsed.data.starts_on,
-    }, 201);
+    return json(
+      {
+        id: contractId,
+        project_id: projectId,
+        intake_id: proposal.cadastro_origem_id,
+        status: "active",
+        started_at: parsed.data.starts_on,
+      },
+      201,
+    );
   });
 }
