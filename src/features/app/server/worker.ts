@@ -923,7 +923,23 @@ export async function appResourceRequest(
       if (!resourceId) throw new ApiError("Registro não encontrado.", 404);
       const body = await readJson(request);
       if (!isRecord(body)) throw new ApiError("Corpo inválido.", 400);
+      const expectedUpdatedAt = typeof body.updated_at === "string" ? body.updated_at : null;
+      if (expectedUpdatedAt && config.intakeScoped) {
+        const current = await env.DB.prepare(
+          `SELECT ${config.fields.updated_at} AS updated_at FROM ${config.table}
+            WHERE ${config.primaryKey} = ? AND ${config.fields.intake_id} = ?`,
+        )
+          .bind(resourceId, intakeId)
+          .first<{ updated_at: string | null }>();
+        if (!current || current.updated_at !== expectedUpdatedAt) {
+          throw new ApiError(
+            "O conteúdo foi alterado por outra pessoa. Atualize a página e tente novamente.",
+            409,
+          );
+        }
+      }
       const safeInput = { ...body };
+      delete safeInput.updated_at;
       if (resourceName === "artist-workspace-files") {
         delete safeInput.version;
         delete safeInput.size;
@@ -1014,6 +1030,21 @@ export async function appResourceRequest(
 
     if (request.method === "DELETE") {
       if (!resourceId) throw new ApiError("Registro não encontrado.", 404);
+      const expectedUpdatedAt = url.searchParams.get("updated_at");
+      if (expectedUpdatedAt && config.intakeScoped) {
+        const current = await env.DB.prepare(
+          `SELECT ${config.fields.updated_at} AS updated_at FROM ${config.table}
+            WHERE ${config.primaryKey} = ? AND ${config.fields.intake_id} = ?`,
+        )
+          .bind(resourceId, intakeId)
+          .first<{ updated_at: string | null }>();
+        if (!current || current.updated_at !== expectedUpdatedAt) {
+          throw new ApiError(
+            "O conteúdo foi alterado por outra pessoa. Atualize a página e tente novamente.",
+            409,
+          );
+        }
+      }
       const result = await env.DB.prepare(
         `DELETE FROM ${config.table} WHERE ${config.primaryKey} = ?${
           config.intakeScoped ? ` AND ${config.fields.intake_id} = ?` : ""
