@@ -20,8 +20,9 @@ persist = true
 
 [observability.issues]
 enabled = true
+
 [vars]
-CORS_ORIGINS = "https://sejaunk.app,https://www.sejaunk.app"
+CORS_ORIGINS = "*"
 
 [[d1_databases]]
 binding = "DB"
