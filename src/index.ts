@@ -54,12 +54,14 @@ function allowedOrigins(env: ArtistWorkerEnv): Set<string> {
 function withCors(response: Response, request: Request, env: ArtistWorkerEnv): Response {
   const origin = request.headers.get("origin");
   const headers = new Headers(response.headers);
-  if (origin && allowedOrigins(env).has(origin)) {
-    headers.set("access-control-allow-origin", origin);
+  const origins = allowedOrigins(env);
+  const allowAnyOrigin = origins.has("*");
+  if (origin && (allowAnyOrigin || origins.has(origin))) {
+    headers.set("access-control-allow-origin", allowAnyOrigin ? "*" : origin);
     headers.set("access-control-allow-headers", "authorization, content-type");
     headers.set("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     headers.set("access-control-max-age", "86400");
-    headers.append("vary", "Origin");
+    if (!allowAnyOrigin) headers.append("vary", "Origin");
   }
   headers.set("x-content-type-options", "nosniff");
   return new Response(response.body, {
