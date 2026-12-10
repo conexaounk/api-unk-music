@@ -121,6 +121,39 @@ async function route(
   if (path === "/health" && method === "GET") {
     return Response.json({ ok: true, service: "api-unk-music" });
   }
+  if (path === "/api/openrouter-credits" && method === "GET") {
+    if (!env.OPENROUTER_API_KEY?.trim()) {
+      return Response.json(
+        { error: "OPENROUTER_API_KEY não está configurada no Worker." },
+        { status: 503 },
+      );
+    }
+
+    const response = await fetch("https://openrouter.ai/api/v1/credits", {
+      headers: {
+        Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+      },
+    });
+
+    if (!response.ok) {
+      return Response.json(
+        { error: "Falha ao consultar OpenRouter" },
+        { status: response.status },
+      );
+    }
+
+    const json = (await response.json()) as {
+      data?: { total_credits?: unknown; total_usage?: unknown };
+    };
+    const total = Number(json.data?.total_credits ?? 0);
+    const used = Number(json.data?.total_usage ?? 0);
+
+    return Response.json({
+      total_credits: total,
+      total_usage: used,
+      remaining: Number((total - used).toFixed(4)),
+    });
+  }
   if (path === "/api/perfis" && method === "GET")
     return getProfiles(request, env);
   if (path === "/api/perfis/me" && method === "GET")

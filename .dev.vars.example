@@ -3,4 +3,5 @@ SUPABASE_PUBLISHABLE_KEY=replace-with-the-current-supabase-publishable-key
 SERVICE_URL_HERMESAGENT=https://replace-with-hermes-service
 SERVICE_USER_HERMESAGENT=replace-with-service-user
 SERVICE_PASSWORD_HERMESAGENT=replace-with-hermes-api-server-key
+OPENROUTER_API_KEY=replace-with-openrouter-api-key
 CORS_ORIGINS=https://sejaunk.app,http://localhost:5173

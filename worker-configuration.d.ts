@@ -7,6 +7,7 @@ declare global {
     DJ_PRESSKIT: R2Bucket;
     SUPABASE_URL: string;
     SUPABASE_PUBLISHABLE_KEY: string;
+    OPENROUTER_API_KEY?: string;
     CORS_ORIGINS?: string;
   }
 }

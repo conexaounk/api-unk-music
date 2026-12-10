@@ -42,6 +42,7 @@ export interface ArtistWorkerEnv {
   SERVICE_URL_HERMESAGENT?: string;
   SERVICE_USER_HERMESAGENT?: string;
   SERVICE_PASSWORD_HERMESAGENT?: string;
+  OPENROUTER_API_KEY?: string;
   CORS_ORIGINS?: string;
 }
 
