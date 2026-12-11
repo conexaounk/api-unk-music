@@ -9,6 +9,7 @@ import {
   uploadArtistIntakeLogo,
 } from "./features/artists/server/worker";
 import {
+  getArtistDossierCover,
   getArtistDossier,
   saveArtistDossier,
   unpublishArtistDossier,
@@ -234,6 +235,9 @@ async function route(
   );
   if (intakeUnpublish && method === "POST")
     return unpublishArtistDossier(request, env, intakeUnpublish[1]!);
+  const intakeDossierCover = path.match(/^\/api\/artist-intakes\/([^/]+)\/dossier\/cover$/);
+  if (intakeDossierCover && method === "GET")
+    return getArtistDossierCover(request, env, intakeDossierCover[1]!);
   const intakeDossier = path.match(/^\/api\/artist-intakes\/([^/]+)\/dossier$/);
   if (intakeDossier && method === "GET")
     return getArtistDossier(request, env, intakeDossier[1]!);

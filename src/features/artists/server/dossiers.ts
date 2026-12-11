@@ -137,6 +137,32 @@ export async function getArtistDossier(
   });
 }
 
+export async function getArtistDossierCover(
+  request: Request,
+  env: ArtistWorkerEnv,
+  intakeId: string,
+): Promise<Response> {
+  return handleApi(async () => {
+    if (request.method !== "GET" || !z.string().uuid().safeParse(intakeId).success) {
+      throw new ApiError("Arquivo não encontrado.", 404);
+    }
+    const key = new URL(request.url).searchParams.get("key");
+    const prefix = `artist/${intakeId}/dossier-covers/`;
+    if (!key || key.length > 1000 || key.includes("..") || !key.startsWith(prefix)) {
+      throw new ApiError("Arquivo não encontrado.", 404);
+    }
+    const object = await env.ARTIST_FILES.get(key);
+    if (!object) throw new ApiError("Arquivo não encontrado.", 404);
+    return new Response(object.body, {
+      headers: {
+        "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
+        "cache-control": "private, max-age=300",
+        "content-length": String(object.size),
+      },
+    });
+  });
+}
+
 export async function saveArtistDossier(
   request: Request,
   env: ArtistWorkerEnv,
