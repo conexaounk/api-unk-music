@@ -57,12 +57,26 @@ export async function getProfiles(request: Request, env: ArtistWorkerEnv): Promi
   });
 }
 
+
+function profileApiRow(row: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...row,
+    id: row.id, email: row.email, full_name: row.nome_completo, artist_name: row.nome_artista,
+    location: row.localizacao, birth_date: row.data_nascimento, pix_key: row.chave_pix,
+    portfolio_url: row.url_portfolio, instagram_url: row.url_instagram, youtube_url: row.url_youtube,
+    avatar_url: row.url_avatar, is_admin: Boolean(row.e_administrador), role: row.papel,
+    phone: row.telefone, whatsapp: row.whatsapp, genre: row.genero, base_price: row.preco_base,
+    rider_requirements: row.requisitos_rider, goals: row.metas, program_start: row.inicio_programa,
+    bio: row.biografia, created_at: row.criado_em, updated_at: row.atualizado_em,
+  };
+}
+
 export async function getMyProfile(request: Request, env: ArtistWorkerEnv): Promise<Response> {
   return handleApi(async () => {
     const userId = await requireUserId(request, env);
     const row = await env.DB.prepare(`SELECT ${profileFields} FROM perfis WHERE id = ?`).bind(userId).first();
     if (!row) throw new ApiError("Perfil não encontrado.", 404);
-    return json({ data: row });
+    return json({ data: profileApiRow(row as Record<string, unknown>) });
   });
 }
 
@@ -83,8 +97,10 @@ export async function updateProfile(request: Request, env: ArtistWorkerEnv, rawI
     const id = parseId(rawId);
     const body = parseRecord(await readJson(request));
     if (id !== userId) await requireProfileAdmin(request, env);
+    const aliases: Record<string, string> = { full_name: "nome_completo", artist_name: "nome_artista", location: "localizacao", birth_date: "data_nascimento", pix_key: "chave_pix", portfolio_url: "url_portfolio", instagram_url: "url_instagram", youtube_url: "url_youtube", avatar_url: "url_avatar", soundcloud_url: "url_soundcloud", tiktok_url: "url_tiktok", instagram_unk_url: "url_instagram_unk", genre: "genero", goals: "metas", status: "situacao", phone: "telefone", bio: "biografia", program_start: "inicio_programa", rider_requirements: "requisitos_rider", avatar_emoji: "emoji_avatar", text_color: "cor_texto", background_color: "cor_fundo", background_url: "url_fundo", appearance_theme: "tema_aparencia" };
+    const normalizedBody = Object.fromEntries(Object.entries(body).map(([key, value]) => [aliases[key] ?? key, value]));
     const allowed = ["nome_completo", "email", "nome_artista", "localizacao", "data_nascimento", "chave_pix", "url_portfolio", "url_instagram", "url_youtube", "url_avatar", "url_soundcloud", "url_video1", "url_tiktok", "url_instagram_unk", "genero", "metas", "situacao", "cpf", "whatsapp", "telefone", "biografia", "inicio_programa", "requisitos_rider", "emoji_avatar", "cor_texto", "cor_fundo", "url_fundo", "tema_aparencia"];
-    const entries = Object.entries(body).filter(([key]) => allowed.includes(key));
+    const entries = Object.entries(normalizedBody).filter(([key]) => allowed.includes(key));
     if (!entries.length) throw new ApiError("Nenhum campo de perfil válido foi informado.", 400);
     const assignments = entries.map(([key]) => `${key} = ?`).join(", ");
     const values = entries.map(([, value]) => typeof value === "object" && value !== null ? JSON.stringify(value) : value == null ? null : String(value));

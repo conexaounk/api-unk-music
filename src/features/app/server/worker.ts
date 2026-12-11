@@ -126,16 +126,20 @@ const resources: Record<string, ResourceConfig> = {
       whatsapp: "whatsapp",
       avatar_url: "url_avatar",
       background_url: "url_imagem_fundo",
+      background_image_url: "url_imagem_fundo",
       instagram_url: "url_instagram",
       soundcloud_url: "url_soundcloud",
       tiktok_url: "url_tiktok",
       youtube_url: "url_youtube",
       portfolio_url: "url_portfolio",
       visual_identity_url: "url_identidade_visual",
+      branding_url: "url_identidade_visual",
       visual_identity: "identidade_visual",
       base_price: "preco_base",
       active: "esta_ativo",
+      is_active: "esta_ativo",
       unkash_active: "unkash_ativo",
+      unkash_enabled: "unkash_ativo",
       pix_key: "chave_pix",
       created_at: "criado_em",
       updated_at: "atualizado_em",
@@ -309,17 +313,18 @@ const resources: Record<string, ResourceConfig> = {
   "audio-settings": {
     table: "configuracoes_audio_login",
     primaryKey: "id",
+    booleanFields: ["is_active"],
     fields: {
       id: "id",
       profile_id: "perfil_id",
       audio_url: "url_audio",
       song_name: "nome_musica",
       composer: "compositor",
-      duration: "duracao_audio",
-      start: "inicio_corte",
-      end: "fim_corte",
+      audio_duration: "duracao_audio",
+      trim_start: "inicio_corte",
+      trim_end: "fim_corte",
       volume: "volume",
-      active: "esta_ativo",
+      is_active: "esta_ativo",
       created_at: "criado_em",
       updated_at: "atualizado_em",
     },
@@ -636,6 +641,7 @@ const resourceAliases: Record<string, string> = {
   "media-links": "shared-media-links",
   shared_media_links: "shared-media-links",
   "audio-settings": "audio-settings",
+  audio_settings: "audio-settings",
   notifications: "notifications",
   intakes: "artist-intakes",
   "artist-intakes": "artist-intakes",
@@ -683,6 +689,12 @@ function dbRow(
       mapped[apiKey] = value;
     }
   }
+  if (config.table === "djs") {
+    mapped.background_image_url = mapped.background_url ?? null;
+    mapped.branding_url = mapped.visual_identity_url ?? null;
+    mapped.is_active = mapped.active ?? null;
+    mapped.unkash_enabled = mapped.unkash_active ?? null;
+  }
   return mapped;
 }
 
@@ -691,6 +703,22 @@ function dbPayload(
   payload: Record<string, unknown>,
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
+  if (config.table === "djs") {
+    payload = { ...payload };
+    if (payload.background_image_url !== undefined && payload.background_url === undefined) payload.background_url = payload.background_image_url;
+    if (payload.branding_url !== undefined && payload.visual_identity_url === undefined) payload.visual_identity_url = payload.branding_url;
+    if (payload.is_active !== undefined && payload.active === undefined) payload.active = payload.is_active;
+    if (payload.unkash_enabled !== undefined && payload.unkash_active === undefined) payload.unkash_active = payload.unkash_enabled;
+    delete payload.background_image_url; delete payload.branding_url; delete payload.is_active; delete payload.unkash_enabled;
+  }
+  if (config.table === "configuracoes_audio_login") {
+    payload = { ...payload };
+    if (payload.duration !== undefined && payload.audio_duration === undefined) payload.audio_duration = payload.duration;
+    if (payload.start !== undefined && payload.trim_start === undefined) payload.trim_start = payload.start;
+    if (payload.end !== undefined && payload.trim_end === undefined) payload.trim_end = payload.end;
+    if (payload.active !== undefined && payload.is_active === undefined) payload.is_active = payload.active;
+    delete payload.duration; delete payload.start; delete payload.end; delete payload.active;
+  }
   const reverse = reverseFields(config);
   for (const [key, value] of Object.entries(payload)) {
     const apiKey = config.fields[key] ? key : reverse[key];
@@ -1304,6 +1332,8 @@ export async function appFileRequest(
         ? env.DJ_PRESSKIT
         : bucketName === "artist-files"
           ? env.ARTIST_FILES
+          : bucketName === "login-audio"
+            ? env.LOGIN_AUDIO
           : null;
     if (!bucket) throw new ApiError("Bucket não encontrado.", 404);
 
@@ -1386,8 +1416,12 @@ export async function appFileRequest(
       if (!key.trim() || key.length > 1000 || key.includes("..")) {
         throw new ApiError("Nome do arquivo inválido.", 400);
       }
+      if (bucketName === "login-audio") {
+        if (!key.startsWith("login-audio/")) throw new ApiError("O áudio deve usar o prefixo login-audio/.", 400);
+        if (!file.type.startsWith("audio/")) throw new ApiError("O arquivo precisa ser um áudio.", 400);
+      }
       const maxFileSize =
-        bucketName === "artist-files" ? 20 * 1024 * 1024 : 50 * 1024 * 1024;
+        bucketName === "artist-files" ? 20 * 1024 * 1024 : bucketName === "login-audio" ? 50 * 1024 * 1024 : 50 * 1024 * 1024;
       if (file.size > maxFileSize) {
         throw new ApiError(
           `O arquivo excede o limite de ${bucketName === "artist-files" ? "20" : "50"} MB.`,
@@ -1420,35 +1454,79 @@ export async function appDashboardRequest(
   env: ArtistWorkerEnv,
 ): Promise<Response> {
   return handleApi(async () => {
-    await requireIntakeAdmin(request, env);
+    const userId = await requireIntakeAdmin(request, env);
     if (request.method !== "GET")
       throw new ApiError("Método não permitido.", 405);
-    const queries = [
-      ["djs", "SELECT COUNT(*) AS count FROM djs"],
-      ["intakes", "SELECT COUNT(*) AS count FROM cadastros_artistas"],
-      ["events", "SELECT COUNT(*) AS count FROM eventos_admin"],
-      ["agenda", "SELECT COUNT(*) AS count FROM itens_agenda"],
-      ["producers", "SELECT COUNT(*) AS count FROM produtores"],
-      ["projects", "SELECT COUNT(*) AS count FROM projetos_usuarios"],
-      [
-        "requests",
-        "SELECT COUNT(*) AS count FROM solicitacoes_servico_artistico",
-      ],
-      [
-        "proposals",
-        "SELECT COUNT(*) AS count FROM propostas_servico_artistico",
-      ],
-    ] as const;
-    const result: Record<string, number> = {};
-    for (const [name, sql] of queries) {
-      const row = await env.DB.prepare(sql).first<{ count: number }>();
-      if (!row)
-        throw new Error(
-          `Não foi possível carregar a contagem de ${name} no D1.`,
-        );
-      result[name] = Number(row.count);
+    const today = new Date().toISOString().slice(0, 10);
+    const [djs, artists, events, payments, tasks, notifications, phrases] = await Promise.all([
+      env.DB.prepare(`SELECT id, nome_artista AS artist_name, nome_completo AS full_name, genero AS genre, url_avatar AS avatar_url FROM djs ORDER BY nome_artista ASC, nome_completo ASC`).all(),
+      env.DB.prepare(`SELECT id, nome_artista AS artist_name, genero AS genre, usuario_artista_id AS artist_user_id FROM cadastros_artistas WHERE criado_por = ? ORDER BY nome_artista ASC`).bind(userId).all(),
+      env.DB.prepare(`SELECT id, nome_evento AS event_name, data_evento AS event_date, horario_evento AS event_time, localizacao AS location, dj_id FROM eventos_admin WHERE usuario_id = ? AND data_evento >= ? ORDER BY data_evento ASC, horario_evento ASC LIMIT 12`).bind(userId, today).all(),
+      env.DB.prepare(`SELECT id, nome_evento AS event_name, data_evento AS event_date, valor_cache AS cache_value, situacao_pagamento AS payment_status FROM eventos_admin WHERE usuario_id = ? AND situacao_pagamento IN ('pending', 'partial', 'overdue', 'pendente') ORDER BY data_evento ASC LIMIT 5`).bind(userId).all(),
+      env.DB.prepare(`SELECT id, titulo AS title, data AS date, situacao AS status, categoria AS category FROM itens_agenda WHERE usuario_id = ? ORDER BY data ASC LIMIT 500`).bind(userId).all(),
+      env.DB.prepare(`SELECT id, tipo AS title, mensagem AS message, criado_em AS created_at, CASE WHEN lida_em IS NULL THEN 0 ELSE 1 END AS is_read FROM notificacoes_servico_artistico WHERE usuario_destinatario_id = ? ORDER BY criado_em DESC LIMIT 20`).bind(userId).all(),
+      env.DB.prepare("SELECT id, frases FROM frases_boas_vindas ORDER BY id").all(),
+    ]);
+
+    const eventRows = events.results as Array<{ id: string; dj_id: string | null }>;
+    const associations = eventRows.length
+      ? await env.DB.prepare(`SELECT evento_id AS event_id, dj_id FROM eventos_djs WHERE evento_id IN (${eventRows.map(() => "?").join(", ")})`).bind(...eventRows.map((event) => event.id)).all<{ event_id: string; dj_id: string }>()
+      : { results: [] as Array<{ event_id: string; dj_id: string }> };
+    const djByEventId = new Map(associations.results.map((association) => [association.event_id, association.dj_id]));
+    const artistRows = artists.results as Array<{ artist_user_id: string | null }>;
+    const artistProfileIds = [...new Set(artistRows.flatMap((artist) => artist.artist_user_id ? [artist.artist_user_id] : []))];
+    const profiles = artistProfileIds.length
+      ? await env.DB.prepare(`SELECT id, url_avatar AS avatar_url FROM perfis WHERE id IN (${artistProfileIds.map(() => "?").join(", ")})`).bind(...artistProfileIds).all<{ id: string; avatar_url: string | null }>()
+      : { results: [] as Array<{ id: string; avatar_url: string | null }> };
+    const avatarByProfileId = new Map(profiles.results.map((profile) => [profile.id, profile.avatar_url]));
+
+    return json({ data: {
+      djs: djs.results,
+      artists: artistRows.map((artist) => ({ ...artist, avatar_url: artist.artist_user_id ? avatarByProfileId.get(artist.artist_user_id) ?? null : null })),
+      events: eventRows.map((event) => ({ ...event, dj_id: event.dj_id || djByEventId.get(event.id) || null })),
+      eventCount: eventRows.length,
+      payments: payments.results,
+      paymentCount: payments.results.length,
+      tasks: tasks.results,
+      notifications: (notifications.results as Array<Record<string, unknown>>).map((notification) => ({ ...notification, is_read: Boolean(notification.is_read) })),
+      welcomePhrases: phrases.results,
+    } });
+  });
+}
+
+export async function appPublicPresskitFileRequest(
+  request: Request,
+  env: ArtistWorkerEnv,
+): Promise<Response> {
+  return handleApi(async () => {
+    if (request.method !== "GET") throw new ApiError("Método não permitido.", 405);
+    const params = new URL(request.url).searchParams;
+    const token = params.get("token");
+    const key = params.get("key");
+    if (!token || !/^[a-f0-9]{32,64}$/i.test(token) || !key || key.length > 1000 || key.includes("..")) {
+      throw new ApiError("Arquivo não encontrado.", 404);
     }
-    return json(result);
+    const link = await env.DB.prepare(
+      `SELECT dj_id, hash_senha FROM links_midias_compartilhadas
+        WHERE token_compartilhamento = ? AND julianday(expira_em) > julianday('now')`,
+    ).bind(token).first<{ dj_id: string; hash_senha: string }>();
+    if (!link || (link.hash_senha && (await hashSha256(token)) !== link.hash_senha)) {
+      throw new ApiError("Arquivo não encontrado.", 404);
+    }
+    const media = await env.DB.prepare(
+      "SELECT 1 AS present FROM midias_dj WHERE dj_id = ? AND url_arquivo = ?",
+    ).bind(link.dj_id, key).first<{ present: number }>();
+    if (!media) throw new ApiError("Arquivo não encontrado.", 404);
+    const object = await env.DJ_PRESSKIT.get(key);
+    if (!object) throw new ApiError("Arquivo não encontrado.", 404);
+    return new Response(object.body, {
+      status: 200,
+      headers: {
+        "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
+        "cache-control": "private, max-age=300",
+        "content-length": String(object.size),
+      },
+    });
   });
 }
 
@@ -1510,7 +1588,13 @@ export async function appPublicPresskitRequest(
       throw new Error("Não foi possível registrar o acesso ao presskit.");
     return json({
       dj: dbRow(resources.djs, dj),
-      media: media.results.map((row) => dbRow(resources["dj-media"], row)),
+      media: media.results.map((row) => {
+        const mapped = dbRow(resources["dj-media"], row);
+        if (typeof mapped.file_url === "string") {
+          mapped.file_url = `${new URL(request.url).origin}/api/app/public/presskit/file?token=${encodeURIComponent(token)}&key=${encodeURIComponent(mapped.file_url)}`;
+        }
+        return mapped;
+      }),
     });
   });
 }

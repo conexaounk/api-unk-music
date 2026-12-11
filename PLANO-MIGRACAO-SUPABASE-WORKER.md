@@ -36,7 +36,7 @@ As chamadas de dados que ainda não foram migradas estão concentradas nestes gr
 | Dossiê | `useDossier.ts` | Leitura, revisão, publicação, capa e resumo | Rotas de leitura, gravação e retirada de publicação prontas; upload de capa precisa usar R2 |
 | Intake público | `publicIntake.ts` | Leitura por token, salvamento e upload de logo | Rotas POST prontas; falta trocar o cliente frontend e seus testes |
 | Intake gerenciado e resumo | `managedIntake.functions.ts`, `summary.functions.ts` | Server functions e geração de resumo | Rota de intake gerenciado pronta; resumo ainda mistura geração e persistência no Supabase |
-| Áudio de login | `audioConfigService.ts` | CRUD, upload, URL e remoção | CRUD pronto; é preciso definir o bucket R2 e a rota de arquivo |
+| Áudio de login | `audioConfigService.ts` | CRUD, upload, URL e remoção | Migrado: CRUD no D1 e arquivos no binding R2 `LOGIN_AUDIO`, prefixo `login-audio/` |
 | Projetos e configurações | `ProjectsPage.tsx`, `SettingsPage.tsx` | CRUD de projetos, perfil e configurações da empresa | Recursos Worker prontos |
 | Agenda e eventos | `AgendaPage.tsx` | Agenda, eventos e vínculos com DJs | Recursos Worker prontos |
 | DJs e produtores | `DJManagementPage.tsx`, `ProducersPage.tsx`, `djService.ts` | CRUD, mídias, presskit e associações | Rotas principais prontas; uploads e fluxos compostos precisam de adaptação |
@@ -126,12 +126,12 @@ Essa etapa deve remover o uso de `context.supabase.from` e `context.supabase.rpc
 
 ### 6. Migrar áudio do login
 
-Primeiro definir o armazenamento. A opção recomendada é usar uma chave R2 no bucket de arquivos do portal, com prefixo `login-audio/`, ou criar um binding dedicado se o áudio tiver política de retenção distinta.
+O armazenamento foi definido no binding dedicado `LOGIN_AUDIO`, apontando para o bucket R2 `unk-music-audio`. Todas as chaves usam o prefixo `login-audio/`; upload, leitura e exclusão passam por `/api/app/files/login-audio` e exigem JWT de gestor.
 
 Depois:
 
-- Manter `/api/app/audio-settings` para CRUD no D1.
-- Usar uma rota de arquivo protegida para upload, leitura e remoção.
+- Manter `/api/app/audio-settings` para CRUD no D1, com aliases `audio_duration`, `trim_start`, `trim_end` e `is_active`.
+- Usar `/api/app/files/login-audio` para upload, leitura e remoção protegidos.
 - Trocar URLs públicas do Supabase por URLs do Worker ou Blob URLs obtidas com Bearer token.
 - Validar tamanho, MIME type e duração no frontend e no Worker.
 

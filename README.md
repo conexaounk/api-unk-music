@@ -31,7 +31,7 @@ Este repositório separa do `unkportal` a API que já estava implementada em `fu
 - `GET|POST /api/produtores`
 - `GET|PUT|DELETE /api/produtores/:produtorId`
 - `GET /api/app/dashboard`
-- `GET|POST|DELETE /api/app/files/:bucket` para `artist-files` e `dj-presskit`
+- `GET|POST|DELETE /api/app/files/:bucket` para `artist-files`, `dj-presskit` e `login-audio`. O bucket `login-audio` exige MIME `audio/*`, chaves sob o prefixo `login-audio/` e autenticação de gestor.
 - `GET /api/app/:resource` e `GET|POST|PUT|PATCH|DELETE /api/app/:resource/:id`
 - `GET /api/app/public/presskit?token=...`
 
@@ -104,7 +104,8 @@ operacionais não migradas continuam no Supabase. O frontend aponta para
 ## Dependências de produção
 
 - **D1**: banco `unk-music`, já criado, com as migrations em `migrations/`.
-- **R2**: buckets `unk-music` e `dj-presskit`.
+- **R2**: buckets `unk-music`, `dj-presskit` e `unk-music-audio` (binding `LOGIN_AUDIO`).
+- **Áudio de login**: CRUD em `/api/app/audio-settings` e arquivos protegidos em `/api/app/files/login-audio?key=...`; o frontend obtém Blob URLs autenticadas, sem Supabase Storage.
 - **Supabase Auth temporário**: o Worker valida o Bearer token atual usando `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY`. Isso permite o deploy antes da troca do frontend, sem manter acesso direto do Worker ao Postgres.
 
 ## Desenvolvimento

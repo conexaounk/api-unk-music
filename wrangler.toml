@@ -37,3 +37,7 @@ bucket_name = "unk-music"
 [[r2_buckets]]
 binding = "DJ_PRESSKIT"
 bucket_name = "dj-presskit"
+
+[[r2_buckets]]
+binding = "LOGIN_AUDIO"
+bucket_name = "unk-music-audio"
