@@ -1497,6 +1497,34 @@ export async function appFileRequest(
   });
 }
 
+export async function appPublicDjProfileRequest(
+  request: Request,
+  env: ArtistWorkerEnv,
+): Promise<Response> {
+  return handleApi(async () => {
+    if (request.method !== "GET") throw new ApiError("Método não permitido.", 405);
+    const key = new URL(request.url).searchParams.get("key");
+    if (
+      !key ||
+      key.length > 1000 ||
+      key.includes("..") ||
+      !/^profile\/[^/]+\/(?:avatar|background)\/[^/]+$/.test(key)
+    ) {
+      throw new ApiError("Imagem não encontrada.", 404);
+    }
+    const object = await env.DJ_PRESSKIT.get(key);
+    if (!object) throw new ApiError("Imagem não encontrada.", 404);
+    return new Response(object.body, {
+      status: 200,
+      headers: {
+        "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
+        "cache-control": "public, max-age=300, stale-while-revalidate=3600",
+        "content-length": String(object.size),
+      },
+    });
+  });
+}
+
 export async function appDashboardRequest(
   request: Request,
   env: ArtistWorkerEnv,

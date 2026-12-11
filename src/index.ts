@@ -41,6 +41,7 @@ import {
 import {
   appDashboardRequest,
   appFileRequest,
+  appPublicDjProfileRequest,
   appPublicPresskitFileRequest,
   appPublicPresskitRequest,
   appResourceRequest,
@@ -219,6 +220,8 @@ async function route(
     return appPublicPresskitRequest(request, env);
   if (path === "/api/app/public/presskit/file" && method === "GET")
     return appPublicPresskitFileRequest(request, env);
+  if (path === "/api/app/public/dj-profile" && method === "GET")
+    return appPublicDjProfileRequest(request, env);
 
   const appFile = path.match(/^\/api\/app\/files\/([^/]+)$/);
   if (appFile && ["GET", "POST", "DELETE"].includes(method))
