@@ -56,6 +56,7 @@ import {
   listCreativeProjects,
   sendCreativeProjectMessage,
 } from "./features/artists/server/creative";
+import { getArtistDeliverySummary } from "./features/artists/server/entregas";
 
 const jsonHeaders = { "content-type": "application/json; charset=utf-8" };
 
@@ -175,6 +176,8 @@ async function route(
     return getArtistGrowth(request, env);
   if (path === "/api/artist-growth" && method === "POST")
     return createArtistGrowthSnapshot(request, env);
+  if (path === "/api/artist-deliveries/summary" && method === "GET")
+    return getArtistDeliverySummary(request, env);
   if (path === "/api/creative-projects" && method === "GET")
     return listCreativeProjects(request, env);
   if (path === "/api/creative-projects" && method === "POST")
