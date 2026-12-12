@@ -94,12 +94,13 @@ As áreas operacionais estão disponíveis pelo CRUD `/api/app/:resource`:
 `shared-media-links`. Agenda e projetos são filtrados pelo usuário autenticado;
 contratos, mídia e configurações continuam restritos a administradores.
 
-Login, sessão e logout continuam no Supabase. O Worker valida o Bearer token do
-Supabase. Cadastro de artistas, contratos, dossiês, publicações do workspace,
-agenda do artista e arquivos do Creative Studio usam o Worker/D1/R2. A capa do
-dossiê ainda usa o bucket Supabase `unk-artist-brand-covers`; as demais áreas
-operacionais não migradas continuam no Supabase. O frontend aponta para
-`https://api.sejaunk.app` quando `VITE_UNK_API_URL` não é informado.
+Login, sessão e logout continuam no Supabase Auth. O Worker valida o Bearer token
+do Supabase, mas todas as operações de negócio usam exclusivamente Worker/D1/R2,
+incluindo cadastro de artistas, contratos, dossiês, publicações do workspace,
+agenda, produtores, configurações e arquivos. O frontend aponta para
+`https://api.sejaunk.app` quando `VITE_UNK_API_URL` não é informado. Imagens
+públicas de perfil usam `https://u.sejaunk.app` quando
+`VITE_R2_PUBLIC_URL` não é informado.
 
 ## Dependências de produção
 
@@ -147,6 +148,5 @@ secrets do Worker e não devem ser incluídos neste arquivo.
 ## Limites desta etapa
 
 O Worker não substitui o Supabase Auth. A geração de conteúdo usa o gateway
-Lovable em funções server-side do frontend, sem expor chaves ao navegador; as
-áreas operacionais ainda não migradas e a capa do dossiê permanecem no
-Supabase durante esta migração incremental.
+Lovable em funções server-side do frontend, sem expor chaves ao navegador. O
+Supabase não é usado como banco, API de negócio ou armazenamento de arquivos.
