@@ -1338,6 +1338,17 @@ export async function appResourceRequest(
       if (versionScoped && (!expectedUpdatedAt || !config.fields.updated_at)) {
         throw new ApiError("Informe a versão atualizada do registro.", 400);
       }
+      let djMediaFileKey: string | null = null;
+      if (resourceName === "dj-media") {
+        const media = await env.DB.prepare(
+          `SELECT dj_id, url_arquivo FROM ${config.table} WHERE ${config.primaryKey} = ?`,
+        )
+          .bind(resourceId)
+          .first<{ dj_id: string; url_arquivo: string | null }>();
+        if (media?.url_arquivo && media.url_arquivo.startsWith(`${media.dj_id}/`)) {
+          djMediaFileKey = media.url_arquivo;
+        }
+      }
       const result = await env.DB.prepare(
         `DELETE FROM ${config.table} WHERE ${config.primaryKey} = ?${
           config.intakeScoped ? ` AND ${config.fields.intake_id} = ?` : ""
@@ -1362,10 +1373,46 @@ export async function appResourceRequest(
           versionScoped ? 409 : 404,
         );
       }
+      if (djMediaFileKey && env.DJ_PRESSKIT.delete) {
+        await env.DJ_PRESSKIT.delete(djMediaFileKey);
+      }
       return json({ deleted: true, id: resourceId });
     }
 
     throw new ApiError("Método não permitido.", 405);
+  });
+}
+
+export async function appDjMediaFileRequest(
+  request: Request,
+  env: ArtistWorkerEnv,
+): Promise<Response> {
+  return handleApi(async () => {
+    if (request.method !== "GET") throw new ApiError("Método não permitido.", 405);
+    await requireIntakeAdmin(request, env);
+    const params = new URL(request.url).searchParams;
+    const djId = params.get("dj_id");
+    const key = params.get("key");
+    if (!djId || !key || key.length > 1000 || key.includes("..") || !key.startsWith(`${djId}/`)) {
+      throw new ApiError("Arquivo não encontrado.", 404);
+    }
+    const media = await env.DB.prepare(
+      "SELECT 1 AS present FROM midias_dj WHERE dj_id = ? AND url_arquivo = ?",
+    )
+      .bind(djId, key)
+      .first<{ present: number }>();
+    if (!media) throw new ApiError("Arquivo não encontrado.", 404);
+    const object = await env.DJ_PRESSKIT.get(key);
+    if (!object) throw new ApiError("Arquivo não encontrado.", 404);
+    return new Response(object.body, {
+      status: 200,
+      headers: {
+        "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
+        "cache-control": "private, max-age=300",
+        "content-length": String(object.size),
+        "content-disposition": `inline; filename="${key.split("/").pop()?.replace(/["\\\r\n]/g, "-") ?? "arquivo"}"`,
+      },
+    });
   });
 }
 

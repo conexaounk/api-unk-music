@@ -40,6 +40,7 @@ import {
 } from "./features/people/server/worker";
 import {
   appDashboardRequest,
+  appDjMediaFileRequest,
   appFileRequest,
   appPublicDjProfileRequest,
   appPublicPresskitFileRequest,
@@ -216,6 +217,8 @@ async function route(
     return activateArtistContract(request, env);
   if (path === "/api/app/dashboard" && method === "GET")
     return appDashboardRequest(request, env);
+  if (path === "/api/app/dj-media/file" && method === "GET")
+    return appDjMediaFileRequest(request, env);
   if (path === "/api/app/public/presskit" && method === "GET")
     return appPublicPresskitRequest(request, env);
   if (path === "/api/app/public/presskit/file" && method === "GET")
