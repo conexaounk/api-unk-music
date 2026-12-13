@@ -529,10 +529,10 @@ export async function publicArtistIntake(
     validateAnswers(input.answers, input.finish);
     const intake = await requirePublicIntake(env, input.token, true);
     if (input.logoPath !== null) {
-      if (!input.logoPath.startsWith(`${intake.id}/`) || !input.logoName) {
+      if (!input.logoPath.startsWith(`avatar-artistas/${intake.id}/`) || !input.logoName) {
         throw new ApiError("Logo não encontrada para este convite.", 400);
       }
-      if (!(await env.ARTIST_FILES.get(input.logoPath))) {
+      if (!(await env.FILES.get(input.logoPath))) {
         throw new ApiError("Logo não encontrada para este convite.", 400);
       }
     }
@@ -593,8 +593,8 @@ export async function uploadArtistIntakeLogo(
 
     const intake = await requirePublicIntake(env, token, true);
     const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const path = `${intake.id}/${crypto.randomUUID()}-${safeName}`;
-    await env.ARTIST_FILES.put(path, await file.arrayBuffer(), {
+    const path = `avatar-artistas/${intake.id}/${crypto.randomUUID()}-${safeName}`;
+    await env.FILES.put(path, await file.arrayBuffer(), {
       httpMetadata: { contentType: file.type },
     });
     return json({ path }, 201);
@@ -818,7 +818,7 @@ export async function getArtistIntakeLogo(
       .bind(intakeId, path)
       .first<{ linked: number }>();
     if (!linked) throw new ApiError("Arquivo não encontrado.", 404);
-    const object = await env.ARTIST_FILES.get(path);
+    const object = await env.FILES.get(path);
     if (!object) throw new ApiError("Arquivo não encontrado.", 404);
     return new Response(object.body, {
       headers: {

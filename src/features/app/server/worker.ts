@@ -22,6 +22,10 @@ type ResourceConfig = {
   ownerIntakeScoped?: boolean;
 };
 
+const AUDIO_PREFIX = "audio/";
+const DJ_AVATAR_PREFIX = "avatar-djs/";
+const DJ_MEDIA_PREFIX = "dj-media/";
+
 const resources: Record<string, ResourceConfig> = {
   profiles: {
     table: "perfis",
@@ -1138,7 +1142,7 @@ export async function appResourceRequest(
             400,
           );
         }
-        const object = await env.ARTIST_FILES.get(filePath);
+        const object = await env.FILES.get(filePath);
         if (!object)
           throw new ApiError(
             "Envie o arquivo ao R2 antes de registrá-lo.",
@@ -1268,7 +1272,7 @@ export async function appResourceRequest(
               400,
             );
           }
-          const object = await env.ARTIST_FILES.get(newPath);
+          const object = await env.FILES.get(newPath);
           if (!object)
             throw new ApiError(
               "Envie o arquivo ao R2 antes de atualizar o material.",
@@ -1345,7 +1349,11 @@ export async function appResourceRequest(
         )
           .bind(resourceId)
           .first<{ dj_id: string; url_arquivo: string | null }>();
-        if (media?.url_arquivo && media.url_arquivo.startsWith(`${media.dj_id}/`)) {
+        if (
+          media?.url_arquivo &&
+          (media.url_arquivo.startsWith(`${DJ_MEDIA_PREFIX}${media.dj_id}/`) ||
+            media.url_arquivo.startsWith(`${media.dj_id}/`))
+        ) {
           djMediaFileKey = media.url_arquivo;
         }
       }
@@ -1373,8 +1381,8 @@ export async function appResourceRequest(
           versionScoped ? 409 : 404,
         );
       }
-      if (djMediaFileKey && env.DJ_PRESSKIT.delete) {
-        await env.DJ_PRESSKIT.delete(djMediaFileKey);
+      if (djMediaFileKey && env.FILES.delete) {
+        await env.FILES.delete(djMediaFileKey);
       }
       return json({ deleted: true, id: resourceId });
     }
@@ -1393,7 +1401,13 @@ export async function appDjMediaFileRequest(
     const params = new URL(request.url).searchParams;
     const djId = params.get("dj_id");
     const key = params.get("key");
-    if (!djId || !key || key.length > 1000 || key.includes("..") || !key.startsWith(`${djId}/`)) {
+    if (
+      !djId ||
+      !key ||
+      key.length > 1000 ||
+      key.includes("..") ||
+      (!key.startsWith(`${DJ_MEDIA_PREFIX}${djId}/`) && !key.startsWith(`${djId}/`))
+    ) {
       throw new ApiError("Arquivo não encontrado.", 404);
     }
     const media = await env.DB.prepare(
@@ -1402,7 +1416,7 @@ export async function appDjMediaFileRequest(
       .bind(djId, key)
       .first<{ present: number }>();
     if (!media) throw new ApiError("Arquivo não encontrado.", 404);
-    const object = await env.DJ_PRESSKIT.get(key);
+    const object = await env.FILES.get(key);
     if (!object) throw new ApiError("Arquivo não encontrado.", 404);
     return new Response(object.body, {
       status: 200,
@@ -1422,21 +1436,23 @@ export async function appFileRequest(
   bucketName: string,
 ): Promise<Response> {
   return handleApi(async () => {
-    const bucket =
-      bucketName === "dj-presskit"
-        ? env.DJ_PRESSKIT
-        : bucketName === "artist-files"
-          ? env.ARTIST_FILES
-          : bucketName === "login-audio"
-            ? env.LOGIN_AUDIO
-          : null;
+    const bucket = ["dj-presskit", "artist-files", "login-audio"].includes(bucketName)
+      ? env.FILES
+      : null;
     if (!bucket) throw new ApiError("Bucket não encontrado.", 404);
 
     if (request.method === "GET") {
       await requireIntakeAdmin(request, env);
       const key = new URL(request.url).searchParams.get("key");
-      if (!key || key.length > 1000)
+      if (!key || key.length > 1000 || key.includes(".."))
         throw new ApiError("Arquivo não encontrado.", 404);
+      if (
+        bucketName === "login-audio" &&
+        !key.startsWith(AUDIO_PREFIX) &&
+        !key.startsWith("login-audio/")
+      ) {
+        throw new ApiError("Arquivo de áudio não encontrado.", 404);
+      }
       const object = await bucket.get(key);
       if (!object) throw new ApiError("Arquivo não encontrado.", 404);
       return new Response(object.body, {
@@ -1511,8 +1527,19 @@ export async function appFileRequest(
       if (!key.trim() || key.length > 1000 || key.includes("..")) {
         throw new ApiError("Nome do arquivo inválido.", 400);
       }
+      if (bucketName === "artist-files" && !key.startsWith("artist/")) {
+        throw new ApiError("O arquivo deve usar o prefixo artist/.", 400);
+      }
+      if (
+        bucketName === "dj-presskit" &&
+        !key.startsWith(DJ_AVATAR_PREFIX) &&
+        !key.startsWith(DJ_MEDIA_PREFIX) &&
+        !/^\w+\//.test(key)
+      ) {
+        throw new ApiError("O arquivo do DJ possui um prefixo inválido.", 400);
+      }
       if (bucketName === "login-audio") {
-        if (!key.startsWith("login-audio/")) throw new ApiError("O áudio deve usar o prefixo login-audio/.", 400);
+        if (!key.startsWith(AUDIO_PREFIX)) throw new ApiError("O áudio deve usar o prefixo audio/.", 400);
         if (!file.type.startsWith("audio/")) throw new ApiError("O arquivo precisa ser um áudio.", 400);
       }
       const maxFileSize =
@@ -1532,8 +1559,11 @@ export async function appFileRequest(
 
     if (request.method === "DELETE") {
       const key = new URL(request.url).searchParams.get("key");
-      if (!key || key.length > 1000)
+      if (!key || key.length > 1000 || key.includes(".."))
         throw new ApiError("Arquivo não encontrado.", 404);
+      if (bucketName === "login-audio" && !key.startsWith(AUDIO_PREFIX) && !key.startsWith("login-audio/")) {
+        throw new ApiError("Arquivo de áudio não encontrado.", 404);
+      }
       if (!bucket.delete)
         throw new ApiError("Este bucket não permite exclusão.", 503);
       await bucket.delete(key);
@@ -1555,11 +1585,11 @@ export async function appPublicDjProfileRequest(
       !key ||
       key.length > 1000 ||
       key.includes("..") ||
-      !/^profile\/[^/]+\/(?:avatar|background)\/[^/]+$/.test(key)
+      !new RegExp(`^(?:${DJ_AVATAR_PREFIX}|profile/)[^/]+/(?:avatar|background)/[^/]+$`).test(key)
     ) {
       throw new ApiError("Imagem não encontrada.", 404);
     }
-    const object = await env.DJ_PRESSKIT.get(key);
+    const object = await env.FILES.get(key);
     if (!object) throw new ApiError("Imagem não encontrada.", 404);
     return new Response(object.body, {
       status: 200,
@@ -1642,7 +1672,7 @@ export async function appPublicPresskitFileRequest(
       "SELECT 1 AS present FROM midias_dj WHERE dj_id = ? AND url_arquivo = ?",
     ).bind(link.dj_id, key).first<{ present: number }>();
     if (!media) throw new ApiError("Arquivo não encontrado.", 404);
-    const object = await env.DJ_PRESSKIT.get(key);
+    const object = await env.FILES.get(key);
     if (!object) throw new ApiError("Arquivo não encontrado.", 404);
     return new Response(object.body, {
       status: 200,

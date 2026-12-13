@@ -151,7 +151,7 @@ export async function getArtistDossierCover(
     if (!key || key.length > 1000 || key.includes("..") || !key.startsWith(prefix)) {
       throw new ApiError("Arquivo não encontrado.", 404);
     }
-    const object = await env.ARTIST_FILES.get(key);
+    const object = await env.FILES.get(key);
     if (!object) throw new ApiError("Arquivo não encontrado.", 404);
     return new Response(object.body, {
       headers: {

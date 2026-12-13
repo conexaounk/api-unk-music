@@ -213,7 +213,7 @@ export async function getArtistPortalFile(
     ) {
       throw new ApiError("Material não encontrado.", 404);
     }
-    const object = await env.ARTIST_FILES.get(file.caminho_armazenamento);
+    const object = await env.FILES.get(file.caminho_armazenamento);
     if (!object)
       throw new ApiError("Material não encontrado no armazenamento.", 404);
     const safeName = file.nome.replace(/[\r\n"\\]/g, "_");

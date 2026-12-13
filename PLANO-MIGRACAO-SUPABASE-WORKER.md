@@ -16,7 +16,7 @@ Todas as áreas operacionais do portal usam `artistWorkerRequest` e as rotas do 
 - workspace do artista, publicações, tarefas, decisões e marcos;
 - áudio de login.
 
-Os dados são persistidos nas tabelas D1. Uploads passam pelos endpoints autenticados do Worker e são gravados nos buckets R2 `ARTIST_FILES`, `DJ_PRESSKIT` ou `LOGIN_AUDIO`. O áudio de login usa chaves sob `login-audio/`, e a interface cria Blob URLs temporárias para reprodução autenticada.
+Os dados são persistidos nas tabelas D1. Uploads passam pelos endpoints autenticados do Worker e são gravados no único bucket R2 `unk-music`, pelo binding `FILES`. As categorias são pastas lógicas nos prefixos das chaves: `artist/`, `dj-media/`, `avatar-djs/`, `avatar-artistas/` e `audio/`. A interface cria Blob URLs temporárias para reprodução autenticada.
 
 Tipos importados de `integrations/supabase/types` são apenas tipos legados e não representam chamadas de backend. Eles podem ser substituídos gradualmente por tipos de resposta do Worker, sem alterar a regra de que a execução de negócio ocorre no Worker.
 
@@ -32,9 +32,9 @@ Tipos importados de `integrations/supabase/types` são apenas tipos legados e n�
 
 ## Arquivos e URLs públicas
 
-O Creative Studio usa o bucket R2 `unk-music`; presskits e mídias de DJ usam `dj-presskit`; áudio de login usa `unk-music-audio`. Arquivos protegidos são lidos por endpoints do Worker com Bearer token.
+O Creative Studio, presskits, mídias de DJ, avatares e áudio usam o bucket R2 `unk-music`; cada área é separada por prefixo de pasta. Arquivos protegidos são lidos por endpoints do Worker com Bearer token.
 
-Imagens públicas de perfil de DJ usam o domínio `https://u.sejaunk.app`, configurável no frontend por `VITE_R2_PUBLIC_URL`. O domínio da API é `https://api.sejaunk.app`, configurável por `VITE_UNK_API_URL`.
+Imagens públicas de perfil de DJ usam a rota pública do Worker. O domínio da API é `https://api.sejaunk.app`, configurável por `VITE_UNK_API_URL`.
 
 ## Validação
 
