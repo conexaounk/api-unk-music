@@ -1565,7 +1565,9 @@ export async function appPublicDjProfileRequest(
       status: 200,
       headers: {
         "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
-        "cache-control": "public, max-age=300, stale-while-revalidate=3600",
+        // Cada upload usa uma chave única; ainda assim, force a revalidação
+        // para evitar que uma camada intermediária sirva uma imagem antiga.
+        "cache-control": "public, max-age=0, must-revalidate",
         "content-length": String(object.size),
       },
     });
